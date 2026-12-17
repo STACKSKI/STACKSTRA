@@ -4,9 +4,7 @@ namespace Stackstra\Filesystem;
 
 use function Stackstra\false_to_null;
 
-use Stackstra\Etc\OS;
 use Stackstra\Types\Items;
-use Stackstra\Types\Strings;
 use Stackstra\Exceptions\Exceptions;
 
 class Directory
@@ -165,21 +163,9 @@ class Directory
 		return $total - $free;
 	}
 
-	public static function pathCombine(...$arguments)
+	public static function pathCombine(...$arguments): string
 	{
-		$arguments = Items::flat($arguments);
-		$arguments = Items::removeNull($arguments);
-		$arguments = Items::reindex($arguments);
-		$arguments = array_map(fn($chunk) => Strings::trim($chunk, [DIRECTORY_SEPARATOR]), $arguments);
-
-		$path = implode(DIRECTORY_SEPARATOR, $arguments);
-
-		if ((OS::IS_LINUX || OS::IS_BSD) && !Strings::startsWith($path, '/'))
-		{
-			$path = DIRECTORY_SEPARATOR . $path;
-		}
-
-		return $path;
+		return File::pathCombine(...Items::flat($arguments));
 	}
 
 	public static function clearCaches(): void

@@ -137,17 +137,12 @@ class Items
 	{
 		if (!$array)
 		{
-			return null;
+			return $force_array ? [] : null;
 		}
 
 		if ($length === 1 and $offset === 0)
 		{
 			$result = reset($array);
-
-			if ($result === false and count($array) === 0)
-			{
-				$result = null;
-			}
 
 			     if ($force_array) { return [$result]; }
 			else                   { return  $result;  }
@@ -196,22 +191,9 @@ class Items
 	public static function secondToLast(array $array) { return static::nthToLast($array, 2); }
 	public static function thirdToLast (array $array) { return static::nthToLast($array, 3); }
 
-	/**
-	 * @param array $array
-	 * @param int   $index_first re-key starting from this offset instead of 0
-	 *
-	 * @return array
-	 */
-	public static function reindex(array $array, int $index_first = 0): array
+	public static function reindex(array $array): array
 	{
-		$values = array_values($array);
-
-		if ($index_first === 0)
-		{
-			return $values;
-		}
-
-		return array_slice($values, $index_first);
+		return array_values($array);
 	}
 
 	//	public static function first_index($array) { return key(array_slice($array,  0, 1, true)); }
@@ -331,7 +313,7 @@ class Items
 	 *
 	 * @return bool
 	 */
-	public static function contains($haystack, $needle): bool
+	public static function contains($haystack, $needle, bool $strict = true): bool
 	{
 		if (!$haystack)
 		{
@@ -343,7 +325,7 @@ class Items
 			return self::containsAny($haystack, $needle);
 		}
 
-		return in_array($needle, $haystack);
+		return in_array($needle, $haystack, $strict);
 	}
 
 	/**
@@ -387,7 +369,7 @@ class Items
 	 */
 	public static function randLibc(array $array, int $n = 1): array
 	{
-		$array_keys = array_rand($array, $n);
+		$array_keys = (array) array_rand($array, $n);
 
 		return array_intersect_key($array, array_flip($array_keys));
 	}
@@ -494,21 +476,12 @@ class Items
 	 */
 	public static function sum(array $array, int|string|null $property = null): float|int
 	{
-		$result = 0;
-
-		foreach ($array as $item)
+		if ($property !== null)
 		{
-			if ($property === null)
-			{
-				$result += (float) $item;
-			}
-			else
-			{
-				$result += (float) get($item, $property);
-			}
+			$array = static::select($array, $property);
 		}
 
-		return $result;
+		return array_sum($array);
 	}
 
 	/**
@@ -656,7 +629,7 @@ class Items
 
 	public static function keepKeys(array $array, array $keys): array
 	{
-		return array_intersect_key($array, $keys);
+		return array_intersect_key($array, array_flip($keys));
 	}
 
 	public static function keys(array $items): array
@@ -828,29 +801,13 @@ class Items
 		return array_merge(...$arrays);
 	}
 
-	/**
-	 * @return array array_merge_recursive() over all arguments, or the raw argument list if only one was given
-	 */
 	public static function mergeRecursive(...$arrays): array
 	{
-		if (func_num_args() == 1)
-		{
-			return func_get_args();
-		}
-
 		return array_merge_recursive(...$arrays);
 	}
 
-	/**
-	 * @return array array_replace_recursive() over all arguments, or the raw argument list if only one was given
-	 */
 	public static function combineRecursive(...$arrays): array
 	{
-		if (func_num_args() == 1)
-		{
-			return func_get_args();
-		}
-
 		return array_replace_recursive(...$arrays);
 	}
 
@@ -911,7 +868,14 @@ class Items
 	 */
 	public static function toXML(array $items, string $root = '', string $numeric_prefix = 'item_', bool $skip_header = true): string
 	{
-		if ($root !== '' and !Strings::startsWith($root, '<'))
+		$is_fragment = $root === '';
+
+		if ($is_fragment)
+		{
+			$root = 'root';
+		}
+
+		if (!Strings::startsWith($root, '<'))
 		{
 			$root = "<$root></$root>";
 		}
@@ -920,6 +884,18 @@ class Items
 		$xml = new SimpleXMLElement($root);
 
 		static::toXMLRecursive($items, $xml, $numeric_prefix);
+
+		if ($is_fragment)
+		{
+			$result = '';
+
+			foreach ($xml->children() as $child)
+			{
+				$result .= $child->asXML();
+			}
+
+			return $result;
+		}
 
 
 		$result = $xml->asXML();
@@ -1103,8 +1079,7 @@ class Items
 
 		foreach ($items as $item)
 		{
-			     if ($int) { $value = filter_var($item, FILTER_SANITIZE_NUMBER_INT); }
-			else           { $value = filter_var($item, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION); }
+			$value = filter_var($item, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
 			if ($value !== false)
 			{
@@ -1361,7 +1336,7 @@ class Items
 
 		foreach ($items as $index => $item)
 		{
-			$item_value = (int) get($item, $property);
+			$item_value = (float) get($item, $property);
 
 			switch ($sign)
 			{
@@ -1482,41 +1457,11 @@ class Items
 		return $items;
 	}
 
-	/**
-	 * NOTE: matches found in $array are only removed from a local copy of $values, $array itself is returned unchanged
-	 */
 	public static function keep(array $array, mixed $values, bool $strict = true): array
 	{
-		if (!is_array($values))
-		{
-			$values = [$values];
-		}
+		$values = (array) $values;
 
-		foreach ($array as $index => $item)
-		{
-			if ($strict)
-			{
-				foreach ($values as $key => $val)
-				{
-					if ($item === $val)
-					{
-						unset($values[$key]);
-					}
-				}
-			}
-			else
-			{
-				foreach ($values as $key => $val)
-				{
-					if ($item == $val)
-					{
-						unset($values[$key]);
-					}
-				}
-			}
-		}
-
-		return $array;
+		return array_filter($array, fn($item) => in_array($item, $values, $strict));
 	}
 
 	/**

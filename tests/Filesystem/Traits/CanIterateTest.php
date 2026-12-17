@@ -10,85 +10,85 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(CanIterate::class)]
 class CanIterateTest extends TestCase
 {
-    private function subject(array $items): Iterator
-    {
-        return new class ($items) implements Iterator {
-            use CanIterate;
+	private function subject(array $items): Iterator
+	{
+		return new class ($items) implements Iterator {
+			use CanIterate;
 
-            public function __construct(private array $items) {}
-            protected function directories(): array { return $this->items; }
-        };
-    }
+			public function __construct(private array $items) {}
+			protected function directories(): array { return $this->items; }
+		};
+	}
 
-    public function testRewind(): void
-    {
-        $subject = $this->subject(['a', 'b']);
+	public function testRewind(): void
+	{
+		$subject = $this->subject(['a', 'b']);
 
-        $subject->rewind();
+		$subject->rewind();
 
-        $this->assertSame('a', $subject->current());
-    }
+		$this->assertSame('a', $subject->current());
+	}
 
-    public function testCurrent(): void
-    {
-        $subject = $this->subject(['a', 'b']);
-        $subject->rewind();
+	public function testCurrent(): void
+	{
+		$subject = $this->subject(['a', 'b']);
+		$subject->rewind();
 
-        $this->assertSame('a', $subject->current());
-    }
+		$this->assertSame('a', $subject->current());
+	}
 
-    public function testKey(): void
-    {
-        $subject = $this->subject(['a', 'b']);
-        $subject->rewind();
+	public function testKey(): void
+	{
+		$subject = $this->subject(['a', 'b']);
+		$subject->rewind();
 
-        $this->assertSame(0, $subject->key());
+		$this->assertSame(0, $subject->key());
 
-        $subject->next();
-        $this->assertSame(1, $subject->key());
-    }
+		$subject->next();
+		$this->assertSame(1, $subject->key());
+	}
 
-    public function testNext(): void
-    {
-        $subject = $this->subject(['a', 'b']);
-        $subject->rewind();
+	public function testNext(): void
+	{
+		$subject = $this->subject(['a', 'b']);
+		$subject->rewind();
 
-        $subject->next();
+		$subject->next();
 
-        $this->assertSame('b', $subject->current());
-    }
+		$this->assertSame('b', $subject->current());
+	}
 
-    public function testValid(): void
-    {
-        $subject = $this->subject(['a']);
-        $subject->rewind();
+	public function testValid(): void
+	{
+		$subject = $this->subject(['a']);
+		$subject->rewind();
 
-        $this->assertTrue($subject->valid());
+		$this->assertTrue($subject->valid());
 
-        $subject->next();
-        $this->assertFalse($subject->valid());
-    }
+		$subject->next();
+		$this->assertFalse($subject->valid());
+	}
 
-    public function testFullIteration(): void
-    {
-        $subject = $this->subject(['a', 'b', 'c']);
+	public function testFullIteration(): void
+	{
+		$subject = $this->subject(['a', 'b', 'c']);
 
-        $seen = [];
+		$seen = [];
 
-        foreach ($subject as $key => $value)
-        {
-            $seen[$key] = $value;
-        }
+		foreach ($subject as $key => $value)
+		{
+			$seen[$key] = $value;
+		}
 
-        $this->assertSame(['a', 'b', 'c'], $seen);
-    }
+		$this->assertSame(['a', 'b', 'c'], $seen);
+	}
 
-    public function testEmptyIteration(): void
-    {
-        $subject = $this->subject([]);
+	public function testEmptyIteration(): void
+	{
+		$subject = $this->subject([]);
 
-        $subject->rewind();
+		$subject->rewind();
 
-        $this->assertFalse($subject->valid());
-    }
+		$this->assertFalse($subject->valid());
+	}
 }

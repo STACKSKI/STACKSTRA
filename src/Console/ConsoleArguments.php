@@ -84,21 +84,33 @@ class ConsoleArguments
 
 		for ($i = 0; $i < $arguments_amount; $i++)
 		{
-			$argument       = $arguments[$i];
+			$argument = $arguments[$i];
+
+			if (!static::isOption($argument))
+			{
+				$arguments[$argument] = $argument;
+
+				continue;
+			}
+
 			$argument_clean = static::clean($argument);
 
-			if (isset($arguments[$i + 1]) and Strings::startsWith($argument, '-'))
+			if (Strings::contains($argument_clean, '='))
 			{
-				$argument_next = $arguments[$i + 1];
+				[$key, $value] = Strings::explode($argument_clean, '=', 2);
 
-				if (!Strings::startsWith($argument_next, '-'))
-				{
-					$arguments[$argument_clean] = static::clean($argument_next);
+				$arguments[$key] = $value;
 
-					$i++;
+				continue;
+			}
 
-					continue;
-				}
+			if (isset($arguments[$i + 1]) && !static::isOption($arguments[$i + 1]))
+			{
+				$arguments[$argument_clean] = $arguments[$i + 1];
+
+				$i++;
+
+				continue;
 			}
 
 			$arguments[$argument_clean] = $argument_clean;
@@ -136,7 +148,12 @@ class ConsoleArguments
 		return $arguments_raw;
 	}
 
-	private static function clean($string)
+	protected static function isOption(string $argument): bool
+	{
+		return Strings::startsWith($argument, '-') && !is_numeric($argument);
+	}
+
+	protected static function clean($string)
 	{
 		return Strings::trimLeft($string, '-');
 	}

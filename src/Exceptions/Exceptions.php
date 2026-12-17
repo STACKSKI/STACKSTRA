@@ -2,8 +2,6 @@
 
 namespace Stackstra\Exceptions;
 
-use Exception;
-
 class Exceptions
 {
 	const string E_ERROR      = 'ERROR';
@@ -19,7 +17,7 @@ class Exceptions
 	const array LIST_E_WARNINGS    = [self::E_WARNING, E_WARNING, E_CORE_WARNING, E_COMPILE_WARNING, E_USER_WARNING];
 	const array LIST_E_NOTICES     = [self::E_NOTICE, E_NOTICE, E_USER_NOTICE];
 	const array LIST_E_DEPRECATES  = [self::E_DEPRECATED, E_DEPRECATED, E_USER_DEPRECATED];
-	const array LIST_E_STRICTS     = [self::E_STRICT, E_STRICT];
+	const array LIST_E_STRICTS     = [self::E_STRICT];
 	const array LIST_E_VALIDATIONS = [self::E_VALIDATION];
 	const array LIST_E_SUCCESS     = [self::E_SUCCESS];
 
@@ -32,12 +30,12 @@ class Exceptions
 
 	public static function trigger($message, $error_type): bool
 	{
-		error_log("[$error_type] $message");
-
 		if ($error_type === self::E_ERROR)
 		{
-			throw new Exception($message);
+			throw new StackstraException($message);
 		}
+
+		error_log("[$error_type] $message");
 
 		$level = match ($error_type)
 		{

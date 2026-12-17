@@ -22,7 +22,7 @@ class CurlThrottle
 		return $this->options->throttle_slots();
 	}
 
-	public function interval(): ?int
+	public function interval(): int|float|null
 	{
 		return $this->options->throttle_interval();
 	}

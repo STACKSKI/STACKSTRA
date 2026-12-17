@@ -25,6 +25,7 @@ class CurlTasks
 	public function add(CurlTask $task)
 	{
 		$task->id_internal = static::internalID();
+		$task->id        ??= $task->id_internal;
 
 		$this->tasks           [$task->id_internal] = $task;
 		$this->tasks_incomplete[$task->id_internal] = $task;

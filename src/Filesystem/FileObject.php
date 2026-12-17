@@ -3,6 +3,7 @@
 namespace Stackstra\Filesystem;
 
 use Stackstra\Types\Items;
+use Stackstra\Types\Strings;
 use function Stackstra\false_to_null;
 use function Stackstra\get;
 
@@ -112,6 +113,7 @@ class FileObject
 
 		$this->file = new SplFileObject($this->path(), $mode);
 		$this->file->setCsvControl(self::CSV_SEPARATOR, self::CSV_ENCLOSURE, self::CSV_ESCAPE);
+
 		$this->mode = $mode;
 
 		return $this;
@@ -279,7 +281,7 @@ class FileObject
 
 		if (is_string($path))
 		{
-			$data = data_get($data, $path);
+			$data = Items::get($data, Strings::explode($path, '.'));
 		}
 
 		if (is_array($columns))
@@ -296,6 +298,11 @@ class FileObject
 	public function readCSV(?array $columns_all = null, ?array $columns_keep = null, ?callable $filter = null, bool $skip_headers = false, int $flags = self::FLAGS_CSV_DEFAULT, ?string $index = null): array
 	{
 		$this->file->setFlags(flags: $flags);
+
+		if ($columns_keep !== null && $columns_all === null)
+		{
+			Exceptions::error('columns_keep requires columns_all');
+		}
 
 		$map = null;
 
@@ -638,7 +645,7 @@ class FileObject
 	 */
 	public function extension(): string
 	{
-		return $this->file->getExtension();
+		return static::info()->getExtension();
 	}
 
 	/**
@@ -650,15 +657,15 @@ class FileObject
 	{
 		if ($include_extension)
 		{
-			return $this->file->getBasename();
+			return static::info()->getBasename();
 		}
 
-		return $this->file->getBasename('.' . $this->file->getExtension());
+		return static::info()->getBasename('.' . static::info()->getExtension());
 	}
 
 	public function linkTarget(): string
 	{
-		return $this->file->getLinkTarget();
+		return static::info()->getLinkTarget();
 	}
 
 	public function linkInfo(?string $property = null): array|int|null
@@ -680,31 +687,31 @@ class FileObject
 	public function linkOwner(int|string $owner) { return lchown(static::path(), $owner); }
 	public function linkGroup(int|string $group) { return lchgrp(static::path(), $group); }
 
-	public function type():        ?string { return false_to_null($this->file->getType());  } # file, link, dir, block, fifo, char, socket or unknown
-	public function size():        ?int    { return false_to_null($this->file->getSize());  } # in bytes
-	public function ownerID():     ?int    { return false_to_null($this->file->getOwner()); }
-	public function groupID():     ?int    { return false_to_null($this->file->getGroup()); }
-	public function permissions(): ?int    { return false_to_null($this->file->getPerms()); }
-	public function inode():       ?int    { return false_to_null($this->file->getInode()); }
+	public function type():        ?string { return false_to_null(static::info()->getType());  } # file, link, dir, block, fifo, char, socket or unknown
+	public function size():        ?int    { return false_to_null(static::info()->getSize());  } # in bytes
+	public function ownerID():     ?int    { return false_to_null(static::info()->getOwner()); }
+	public function groupID():     ?int    { return false_to_null(static::info()->getGroup()); }
+	public function permissions(): ?int    { return false_to_null(static::info()->getPerms()); }
+	public function inode():       ?int    { return false_to_null(static::info()->getInode()); }
 
-	public function timestampAccess():   ?int { return false_to_null($this->file->getATime()); }
-	public function timestampChange():   ?int { return false_to_null($this->file->getCTime()); }
-	public function timestampModified(): ?int { return false_to_null($this->file->getMTime()); }
+	public function timestampAccess():   ?int { return false_to_null(static::info()->getATime()); }
+	public function timestampChange():   ?int { return false_to_null(static::info()->getCTime()); }
+	public function timestampModified(): ?int { return false_to_null(static::info()->getMTime()); }
 
-
-	/** @return SplFileInfo */
-	public function info(): SplFileInfo { return $this->file->getFileInfo(); }
 
 	/** @return SplFileInfo */
-	public function directoryInfo(): SplFileInfo { return $this->file->getPathInfo(); }
+	public function info(): SplFileInfo { return $this->file ?? new SplFileInfo($this->path()); }
 
-	public function isEof():        bool { return $this->file->eof();          }
-	public function isReadable():   bool { return $this->file->isReadable();   }
-	public function isWritable():   bool { return $this->file->isWritable();   }
-	public function isExecutable(): bool { return $this->file->isExecutable(); }
-	public function isDirectory():  bool { return $this->file->isDir();        }
-	public function isFile():       bool { return $this->file->isFile();       }
-	public function isLink():       bool { return $this->file->isLink();       }
+	/** @return SplFileInfo */
+	public function directoryInfo(): SplFileInfo { return static::info()->getPathInfo(); }
+
+	public function isEof():        bool { return $this->file->eof();             }
+	public function isReadable():   bool { return static::info()->isReadable();   }
+	public function isWritable():   bool { return static::info()->isWritable();   }
+	public function isExecutable(): bool { return static::info()->isExecutable(); }
+	public function isDirectory():  bool { return static::info()->isDir();        }
+	public function isFile():       bool { return static::info()->isFile();       }
+	public function isLink():       bool { return static::info()->isLink();       }
 	public function isOpened():     bool { return $this->file !== null;        }
 	public function isExist():      bool { return file_exists($this->path()); }
 

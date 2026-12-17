@@ -9,6 +9,7 @@ use CurlHandle;
 
 use Stackstra\Types\Boolean;
 use Stackstra\Types\Chars;
+use Stackstra\Types\Strings;
 use Stackstra\Exceptions\Exceptions;
 
 class CurlResponse
@@ -91,13 +92,17 @@ class CurlResponse
 		'CURLINFO_USED_PROXY'
 	];
 
-	public string $id;
-    public string $url;
-    public array $info;
-    public mixed $content;
+	public int|string|null $id;
+	public string $url;
+	public array $info;
+	public mixed $content;
 	public array $contentJSON = [];
-    public int $http_code;
-    public int $attempts;
+	public int $http_code;
+
+	public int $error_code = CURLE_OK;
+	public string $error = '';
+
+	public int $attempts;
 
 	public CurlTask $task;
 
@@ -171,9 +176,22 @@ class CurlResponse
 		return ((int) Chars::first($this->http_code) === 2) && $this->http_code >= 200 && $this->http_code < 300;
 	}
 
+	public function setError(int $error_code): self
+	{
+		$this->error_code = $error_code;
+		$this->error      = $error_code === CURLE_OK ? '' : curl_strerror($error_code);
+
+		return $this;
+	}
+
+	public function hasError(): bool
+	{
+		return (bool) $this->error_code;
+	}
+
 	public function isContentJSON(): bool
 	{
-		return is_string($this->content) && str_starts_with(ltrim($this->content), '{');
+		return is_string($this->content) && Strings::isJSON($this->content);
 	}
 
 	public function decodeJSON(?bool $associative = null, int $depth = 512, int $flags = 0): mixed
@@ -185,7 +203,14 @@ class CurlResponse
 	{
 		if (!$this->isHttpCodeOK())
 		{
-			Exceptions::error("HTTP code is `$this->http_code`. URL: $this->url");
+			$message = "HTTP code is `$this->http_code`. URL: $this->url";
+
+			if ($this->hasError())
+			{
+				$message .= ' ' . "Error: $this->error";
+			}
+
+			Exceptions::error($message);
 		}
 
 		return $this;

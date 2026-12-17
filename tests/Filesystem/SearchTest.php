@@ -12,238 +12,240 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(Search::class)]
 class SearchTest extends TestCase
 {
-    private string $dir;
+	private string $dir;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+	protected function setUp(): void
+	{
+		parent::setUp();
 
-        $this->dir = sys_get_temp_dir() . '/' . $this->faker->uuid();
+		$this->dir = sys_get_temp_dir() . '/' . $this->faker->uuid();
 
-        mkdir($this->dir);
-    }
+		mkdir($this->dir);
+	}
 
-    protected function tearDown(): void
-    {
-        Directory::remove($this->dir, true);
-    }
+	protected function tearDown(): void
+	{
+		Directory::remove($this->dir, true);
+	}
 
-    public function testConstructAndMake(): void
-    {
-        // constructor sets all the documented defaults
-        $search = new Search($this->dir);
+	public function testConstructAndMake(): void
+	{
+		// constructor sets all the documented defaults
+		$search = new Search($this->dir);
 
-        $this->assertSame($this->dir, $search->path());
-        $this->assertSame(Search::DEFAULT_PATTERN, $search->pattern());
-        $this->assertSame(Search::DEFAULT_TYPES, $search->types());
-        $this->assertSame(Search::DEFAULT_SORT, $search->sort());
-        $this->assertSame(Search::DEFAULT_ORDER, $search->order());
-        $this->assertFalse($search->recursive());
+		$this->assertSame($this->dir, $search->path());
+		$this->assertSame(Search::DEFAULT_PATTERN, $search->pattern());
+		$this->assertSame(Search::DEFAULT_TYPES, $search->types());
+		$this->assertSame(Search::DEFAULT_SORT, $search->sort());
+		$this->assertSame(Search::DEFAULT_ORDER, $search->order());
+		$this->assertFalse($search->recursive());
 
-        // make() behaves identically
-        $search = Search::make($this->dir);
+		// make() behaves identically
+		$search = Search::make($this->dir);
 
-        $this->assertSame($this->dir, $search->path());
-    }
+		$this->assertSame($this->dir, $search->path());
+	}
 
-    public function testPath(): void
-    {
-        $search = new Search($this->dir);
+	public function testPath(): void
+	{
+		$search = new Search($this->dir);
 
-        // getter (no argument)
-        $this->assertSame($this->dir, $search->path());
+		// getter (no argument)
+		$this->assertSame($this->dir, $search->path());
 
-        // setter: fluent, updates the setting
-        $result = $search->path('/other');
-        $this->assertSame($search, $result);
-        $this->assertSame('/other', $search->path());
-    }
+		// setter: fluent, updates the setting
+		$result = $search->path('/other');
 
-    public function testPattern(): void
-    {
-        $search = new Search($this->dir);
+		$this->assertSame($search, $result);
+		$this->assertSame('/other', $search->path());
+	}
 
-        $this->assertSame('*', $search->pattern());
+	public function testPattern(): void
+	{
+		$search = new Search($this->dir);
 
-        $search->pattern('*.txt');
-        $this->assertSame('*.txt', $search->pattern());
-    }
+		$this->assertSame('*', $search->pattern());
 
-    public function testTypes(): void
-    {
-        $search = new Search($this->dir);
+		$search->pattern('*.txt');
+		$this->assertSame('*.txt', $search->pattern());
+	}
 
-        $this->assertSame(Search::TYPE_ANY, $search->types());
+	public function testTypes(): void
+	{
+		$search = new Search($this->dir);
 
-        $search->types(Search::TYPE_FILE);
-        $this->assertSame(Search::TYPE_FILE, $search->types());
-    }
+		$this->assertSame(Search::TYPE_ANY, $search->types());
 
-    public function testTypeAny(): void
-    {
-        $search = (new Search($this->dir))->types(Search::TYPE_FILE)->typeAny();
+		$search->types(Search::TYPE_FILE);
+		$this->assertSame(Search::TYPE_FILE, $search->types());
+	}
 
-        $this->assertSame(Search::TYPE_ANY, $search->types());
-    }
+	public function testTypeAny(): void
+	{
+		$search = (new Search($this->dir))->types(Search::TYPE_FILE)->typeAny();
 
-    public function testTypeFile(): void
-    {
-        $search = (new Search($this->dir))->typeFile();
+		$this->assertSame(Search::TYPE_ANY, $search->types());
+	}
 
-        $this->assertSame(Search::TYPE_FILE, $search->types());
-    }
+	public function testTypeFile(): void
+	{
+		$search = (new Search($this->dir))->typeFile();
 
-    public function testTypeLink(): void
-    {
-        $search = (new Search($this->dir))->typeLink();
+		$this->assertSame(Search::TYPE_FILE, $search->types());
+	}
 
-        $this->assertSame(Search::TYPE_LINK, $search->types());
-    }
+	public function testTypeLink(): void
+	{
+		$search = (new Search($this->dir))->typeLink();
 
-    public function testTypeDirectory(): void
-    {
-        $search = (new Search($this->dir))->typeDirectory();
+		$this->assertSame(Search::TYPE_LINK, $search->types());
+	}
 
-        $this->assertSame(Search::TYPE_DIR, $search->types());
-    }
+	public function testTypeDirectory(): void
+	{
+		$search = (new Search($this->dir))->typeDirectory();
 
-    public function testIsType(): void
-    {
-        $search = (new Search($this->dir))->types(Search::TYPE_FILE | Search::TYPE_LINK);
+		$this->assertSame(Search::TYPE_DIR, $search->types());
+	}
 
-        $this->assertTrue($search->isType(Search::TYPE_FILE));
-        $this->assertFalse($search->isType(Search::TYPE_DIR));
-    }
+	public function testIsType(): void
+	{
+		$search = (new Search($this->dir))->types(Search::TYPE_FILE | Search::TYPE_LINK);
 
-    public function testIsTypeAny(): void
-    {
-        $search = new Search($this->dir);
+		$this->assertTrue($search->isType(Search::TYPE_FILE));
+		$this->assertFalse($search->isType(Search::TYPE_DIR));
+	}
 
-        $this->assertTrue($search->isTypeAny());
-    }
+	public function testIsTypeAny(): void
+	{
+		$search = new Search($this->dir);
 
-    public function testIsTypeFile(): void
-    {
-        $search = (new Search($this->dir))->typeFile();
+		$this->assertTrue($search->isTypeAny());
+	}
 
-        $this->assertTrue($search->isTypeFile());
-        $this->assertFalse($search->isTypeDirectory());
-    }
+	public function testIsTypeFile(): void
+	{
+		$search = (new Search($this->dir))->typeFile();
 
-    public function testIsTypeLink(): void
-    {
-        $search = (new Search($this->dir))->typeLink();
+		$this->assertTrue($search->isTypeFile());
+		$this->assertFalse($search->isTypeDirectory());
+	}
 
-        $this->assertTrue($search->isTypeLink());
-    }
+	public function testIsTypeLink(): void
+	{
+		$search = (new Search($this->dir))->typeLink();
 
-    public function testIsTypeDirectory(): void
-    {
-        $search = (new Search($this->dir))->typeDirectory();
+		$this->assertTrue($search->isTypeLink());
+	}
 
-        $this->assertTrue($search->isTypeDirectory());
-    }
+	public function testIsTypeDirectory(): void
+	{
+		$search = (new Search($this->dir))->typeDirectory();
 
-    public function testSort(): void
-    {
-        $search = new Search($this->dir);
+		$this->assertTrue($search->isTypeDirectory());
+	}
 
-        $this->assertSame(Search::SORT_NATURAL, $search->sort());
+	public function testSort(): void
+	{
+		$search = new Search($this->dir);
 
-        $search->sort(Search::SORT_NONE);
-        $this->assertSame(Search::SORT_NONE, $search->sort());
-    }
+		$this->assertSame(Search::SORT_NATURAL, $search->sort());
 
-    public function testSortNatural(): void
-    {
-        $search = (new Search($this->dir))->sort(Search::SORT_NONE)->sortNatural();
+		$search->sort(Search::SORT_NONE);
+		$this->assertSame(Search::SORT_NONE, $search->sort());
+	}
 
-        $this->assertSame(Search::SORT_NATURAL, $search->sort());
-    }
+	public function testSortNatural(): void
+	{
+		$search = (new Search($this->dir))->sort(Search::SORT_NONE)->sortNatural();
 
-    public function testOrder(): void
-    {
-        $search = new Search($this->dir);
+		$this->assertSame(Search::SORT_NATURAL, $search->sort());
+	}
 
-        $this->assertSame(Search::ORDER_ASC, $search->order());
+	public function testOrder(): void
+	{
+		$search = new Search($this->dir);
 
-        $search->order(Search::ORDER_DESC);
-        $this->assertSame(Search::ORDER_DESC, $search->order());
-    }
+		$this->assertSame(Search::ORDER_ASC, $search->order());
 
-    public function testOrderDesc(): void
-    {
-        $search = (new Search($this->dir))->orderDesc();
+		$search->order(Search::ORDER_DESC);
+		$this->assertSame(Search::ORDER_DESC, $search->order());
+	}
 
-        $this->assertSame(Search::ORDER_DESC, $search->order());
-    }
+	public function testOrderDesc(): void
+	{
+		$search = (new Search($this->dir))->orderDesc();
 
-    public function testOrderAsc(): void
-    {
-        $search = (new Search($this->dir))->orderDesc()->orderAsc();
+		$this->assertSame(Search::ORDER_DESC, $search->order());
+	}
 
-        $this->assertSame(Search::ORDER_ASC, $search->order());
-    }
+	public function testOrderAsc(): void
+	{
+		$search = (new Search($this->dir))->orderDesc()->orderAsc();
 
-    public function testRecursive(): void
-    {
-        $search = new Search($this->dir);
+		$this->assertSame(Search::ORDER_ASC, $search->order());
+	}
 
-        $this->assertFalse($search->recursive());
+	public function testRecursive(): void
+	{
+		$search = new Search($this->dir);
 
-        $search->recursive(true);
-        $this->assertTrue($search->recursive());
-    }
+		$this->assertFalse($search->recursive());
 
-    public function testFind(): void
-    {
-        touch($this->dir . '/a.txt');
-        touch($this->dir . '/b.txt');
-        mkdir($this->dir . '/sub');
+		$search->recursive(true);
+		$this->assertTrue($search->recursive());
+	}
 
-        // default: all types, non-recursive, natural ascending order
-        $results = Search::make($this->dir)->find();
+	public function testFind(): void
+	{
+		touch($this->dir . '/a.txt');
+		touch($this->dir . '/b.txt');
+		mkdir($this->dir . '/sub');
 
-        $this->assertCount(3, $results);
-        $this->assertContainsOnlyInstancesOf(FileObject::class, array_filter($results, fn ($r) => !$r instanceof DirectoryObject));
+		// default: all types, non-recursive, natural ascending order
+		$results = Search::make($this->dir)->find();
 
-        // typeFile() filters out directories
-        $results = Search::make($this->dir)->typeFile()->find();
+		$this->assertCount(3, $results);
+		$this->assertContainsOnlyInstancesOf(FileObject::class, array_filter($results, fn ($r) => !$r instanceof DirectoryObject));
 
-        $this->assertCount(2, $results);
-        $this->assertContainsOnlyInstancesOf(FileObject::class, $results);
+		// typeFile() filters out directories
+		$results = Search::make($this->dir)->typeFile()->find();
 
-        // typeDirectory() filters out files
-        $results = Search::make($this->dir)->typeDirectory()->find();
+		$this->assertCount(2, $results);
+		$this->assertContainsOnlyInstancesOf(FileObject::class, $results);
 
-        $this->assertCount(1, $results);
-        $this->assertInstanceOf(DirectoryObject::class, $results[0]);
+		// typeDirectory() filters out files
+		$results = Search::make($this->dir)->typeDirectory()->find();
 
-        // pattern filters by glob
-        $results = Search::make($this->dir)->typeFile()->pattern('a.*')->find();
+		$this->assertCount(1, $results);
+		$this->assertInstanceOf(DirectoryObject::class, $results[0]);
 
-        $this->assertCount(1, $results);
-        $this->assertSame($this->dir . '/a.txt', $results[0]->path());
+		// pattern filters by glob
+		$results = Search::make($this->dir)->typeFile()->pattern('a.*')->find();
 
-        // orderDesc() reverses the natural sort order
-        $results = Search::make($this->dir)->typeFile()->orderDesc()->find();
+		$this->assertCount(1, $results);
+		$this->assertSame($this->dir . '/a.txt', $results[0]->path());
 
-        $this->assertSame($this->dir . '/b.txt', $results[0]->path());
-        $this->assertSame($this->dir . '/a.txt', $results[1]->path());
+		// orderDesc() reverses the natural sort order
+		$results = Search::make($this->dir)->typeFile()->orderDesc()->find();
 
-        // sort=SORT_NONE: order is whatever the filesystem glob returned, count still correct
-        $results = Search::make($this->dir)->typeFile()->sort(Search::SORT_NONE)->find();
+		$this->assertSame($this->dir . '/b.txt', $results[0]->path());
+		$this->assertSame($this->dir . '/a.txt', $results[1]->path());
 
-        $this->assertCount(2, $results);
+		// sort=SORT_NONE: order is whatever the filesystem glob returned, count still correct
+		$results = Search::make($this->dir)->typeFile()->sort(Search::SORT_NONE)->find();
 
-        // recursive=true finds files inside subdirectories too
-        touch($this->dir . '/sub/c.txt');
-        $results = Search::make($this->dir)->typeFile()->recursive(true)->find();
+		$this->assertCount(2, $results);
 
-        $this->assertCount(3, $results);
+		// recursive=true finds files inside subdirectories too
+		touch($this->dir . '/sub/c.txt');
 
-        // non-existent path: asserts and throws rather than silently returning []
-        $this->expectException(\Exception::class);
-        $this->silently(fn () => Search::make($this->dir . '/missing')->find());
-    }
+		$results = Search::make($this->dir)->typeFile()->recursive(true)->find();
+
+		$this->assertCount(3, $results);
+
+		// non-existent path: asserts and throws rather than silently returning []
+		$this->expectException(\Exception::class);
+		$this->silently(fn () => Search::make($this->dir . '/missing')->find());
+	}
 }

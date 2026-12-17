@@ -2,14 +2,30 @@
 
 namespace Stackstra\Curl;
 
+use Stackstra\Console\Console;
 use Stackstra\Exceptions\Exceptions;
 use Stackstra\Types\Items;
 
 class Curl
 {
+	const string ABORT_IMMEDIATE = 'immediate';
+	const string ABORT_GRACEFUL  = 'graceful';
+
+	const float SELECT_TIMEOUT = 0.01;
+
 	readonly public CurlOptions  $options;
 	readonly public CurlTasks    $tasks;
 	readonly public CurlThrottle $throttle;
+
+	private ?string $abort = null;
+
+	private $multi_handle = null;
+
+	/** @var CurlTask[] keyed by spl_object_id() of the task handle */
+	private array $running = [];
+
+	private ?CurlEvents       $events        = null;
+	private ?CurlResponseList $response_list = null;
 
 	public function __construct(array $options = [])
 	{
@@ -28,9 +44,11 @@ class Curl
 	{
 		if (is_array($task))
 		{
+			$is_assoc = Items::isAssoc($task);
+
 			foreach ($task as $id => $item)
 			{
-				static::add($item, $id);
+				static::add($item, $is_assoc ? $id : null);
 			}
 		}
 		else if (is_object($task))
@@ -77,124 +95,235 @@ class Curl
 		return $this;
 	}
 
-	/**
-	 * @param CurlEvents|null $events
-	 *
-	 * @return CurlResponseList
-	 */
 	public function query(?CurlEvents $events = null): CurlResponseList
 	{
-		$response_list = new CurlResponseList();
+		$this->response_list = new CurlResponseList();
 
 		if (!$this->tasks->count())
 		{
 			Exceptions::warning('task list is empty');
 
-			return $response_list;
+			return $this->response_list;
 		}
 
+		$this->events       = $events;
+		$this->abort        = null;
+		$this->running      = [];
+		$this->multi_handle = curl_multi_init();
 
-		$multi_handle = curl_multi_init();
-
-		while ($this->tasks->hasIncomplete())
+		do
 		{
-			$limit = $this->throttle->trigger($this->tasks->countIncomplete());
-
-			$tasks = $this->tasks->getIncomplete(limit: $limit);
-
-			if (!$tasks)
-			{
-				Exceptions::error('unexpected code state - no tasks available');
-			}
-
-
-			foreach ($tasks as $task)
-			{
-				$this->throttle->log();
-
-				$task->connection_timestamp = microtime(true);
-				$task->connection_attempts++;
-
-				$task_handle = $task->getHandle();
-
-				curl_multi_add_handle($multi_handle, $task_handle);
-			}
-
-			do
-			{
-				curl_multi_exec($multi_handle, $running);
-
-				curl_multi_select($multi_handle);
-			}
-			while ($running > 0);
-
-
-			$max_attempts = $this->options->max_attempts();
-
-			foreach ($tasks as $index => $task)
-			{
-				$response = new CurlResponse($task);
-
-				curl_multi_remove_handle($multi_handle, $task->getHandle());
-
-				$isOK = $response->isHttpCodeOK();
-
-				if ($isOK || ($response->attempts >= $max_attempts))
-				{
-					$task->close();
-
-					$this->tasks->complete($task->id_internal);
-
-					if ($events)
-					{
-						$returns = [];
-
-						$event_arguments = new CurlEventArguments(curl: $this, task: $task, response: $response, events: $events, response_list: $response_list);
-
-						     if ($isOK) { $returns[] = $events->triggerOnSuccess($event_arguments); }
-						else            { $returns[] = $events->triggerOnError  ($event_arguments); }
-
-						$returns[] = $events->triggerOnComplete($event_arguments);
-
-						if (in_array(false, $returns, strict: true))
-						{
-							$this->tasks->abort($task->id_internal);
-
-							$this->tasks->abortIncomplete();
-
-							$events->triggerOnAbort($event_arguments);
-
-							foreach (Items::first($tasks, length: null, offset: $index + 1, preserve_keys: false) as $task_to_abort)
-							{
-								/** @var CurlTask $task_to_abort */
-								curl_multi_remove_handle($multi_handle, $task_to_abort->getHandle());
-
-								$task_to_abort->close();
-							}
-
-							break 2;
-						}
-					}
-
-					if ($this->options->remember_responses())
-					{
-						$response_list->add($response);
-					}
-				}
-			}
+			$this->startTasks();
+			$this->waitForActivity();
+			$this->processFinished();
 		}
+		while ($this->running || ($this->tasks->hasIncomplete() && !$this->isAborted()));
 
-		curl_multi_close($multi_handle);
-
-
-		if ($events)
+		if ($this->isAborted())
 		{
-			$event_arguments = new CurlEventArguments(curl: $this, task: null, response: null, events: $events, response_list: $response_list);
-
-			$events->triggerOnCompleteAll($event_arguments);
+			$this->tasks->abortIncomplete();
 		}
 
-		return $response_list;
+		curl_multi_close($this->multi_handle);
+
+		$this->triggerFinalEvents();
+
+		return $this->response_list;
+	}
+
+	private function startTasks(): void
+	{
+		if ($this->isAborted())
+		{
+			return;
+		}
+
+		foreach ($this->tasks->getIncomplete() as $task)
+		{
+			if (count($this->running) >= $this->options->threads())
+			{
+				return;
+			}
+
+			if ($this->isRunning($task))
+			{
+				continue;
+			}
+
+			$this->throttle->trigger(1);
+			$this->throttle->log();
+
+			$task->connection_timestamp = microtime(true);
+			$task->connection_attempts++;
+
+			curl_multi_add_handle($this->multi_handle, $task->getHandle());
+
+			$this->running[spl_object_id($task->getHandle())] = $task;
+		}
+	}
+
+	private function waitForActivity(): void
+	{
+		curl_multi_exec($this->multi_handle, $active);
+
+		if ($active)
+		{
+			curl_multi_select($this->multi_handle, self::SELECT_TIMEOUT);
+			curl_multi_exec($this->multi_handle, $active);
+		}
+	}
+
+	private function processFinished(): void
+	{
+		while ($info = curl_multi_info_read($this->multi_handle))
+		{
+			$task = $this->running[spl_object_id($info['handle'])];
+
+			$this->stopTask($task);
+
+			$response = new CurlResponse($task);
+			$response->setError($info['result']);
+
+			$this->handleResponse($task, $response);
+
+			if ($this->isAbortedImmediate())
+			{
+				$this->stopRunning();
+
+				return;
+			}
+		}
+	}
+
+	private function handleResponse(CurlTask $task, CurlResponse $response): void
+	{
+		if ($this->shouldRetry($response))
+		{
+			return;
+		}
+
+		$task->close();
+
+		$this->tasks->complete($task->id_internal);
+
+		$this->triggerTaskEvents($task, $response);
+
+		if ($this->isAbortedImmediate())
+		{
+			$this->tasks->abort($task->id_internal);
+		}
+
+		if ($this->options->remember_responses())
+		{
+			$this->response_list->add($response);
+		}
+
+		if ($this->options->progress())
+		{
+			Console::progress($this->tasks->countComplete(), $this->tasks->count());
+		}
+	}
+
+	private function shouldRetry(CurlResponse $response): bool
+	{
+		return !$response->isHttpCodeOK()
+		    && $this->isRetryable($response)
+		    && $response->attempts < $this->options->max_attempts();
+	}
+
+	private function triggerTaskEvents(CurlTask $task, CurlResponse $response): void
+	{
+		if (!$this->events)
+		{
+			return;
+		}
+
+		$arguments = new CurlEventArguments(curl: $this, task: $task, response: $response, events: $this->events, response_list: $this->response_list);
+
+		$is_aborting = $this->isAborted();
+
+		$returns   = [];
+		$returns[] = $response->isHttpCodeOK() ? $this->events->triggerOnSuccess($arguments) : $this->events->triggerOnError($arguments);
+		$returns[] = $this->events->triggerOnComplete($arguments);
+
+		if (in_array(false, $returns, strict: true))
+		{
+			$this->abort();
+		}
+
+		if (!$is_aborting && $this->isAborted())
+		{
+			$task->aborting = true;
+
+			$this->events->triggerOnAbort($arguments);
+		}
+	}
+
+	private function triggerFinalEvents(): void
+	{
+		if (!$this->events)
+		{
+			return;
+		}
+
+		$arguments = new CurlEventArguments(curl: $this, events: $this->events, response_list: $this->response_list);
+
+		if ($this->isAborted())
+		{
+			$this->events->triggerOnAbortAll($arguments);
+		}
+
+		$this->events->triggerOnCompleteAll($arguments);
+	}
+
+	private function isRunning(CurlTask $task): bool
+	{
+		return isset($this->running[spl_object_id($task->getHandle())]);
+	}
+
+	private function stopTask(CurlTask $task): void
+	{
+		curl_multi_remove_handle($this->multi_handle, $task->getHandle());
+
+		unset($this->running[spl_object_id($task->getHandle())]);
+	}
+
+	private function stopRunning(): void
+	{
+		foreach ($this->running as $task)
+		{
+			$this->stopTask($task);
+
+			$task->close();
+		}
+	}
+
+	public function abort(): void
+	{
+		$this->abort = self::ABORT_IMMEDIATE;
+	}
+
+	public function abortGraceful(): void
+	{
+		$this->abort ??= self::ABORT_GRACEFUL;
+	}
+
+	public function isAborted():          bool { return $this->abort !== null;                 }
+	public function isAbortedImmediate(): bool { return $this->abort === self::ABORT_IMMEDIATE; }
+	public function isAbortedGraceful():  bool { return $this->abort === self::ABORT_GRACEFUL;  }
+
+	private function isRetryable(CurlResponse $response): bool
+	{
+		if ($response->hasError())
+		{
+			$errors = $this->options->retry_curl_errors();
+
+			return $errors === null || Items::contains($errors, $response->error_code);
+		}
+
+		$codes = $this->options->retry_http_codes();
+
+		return $codes === null || Items::contains($codes, $response->http_code);
 	}
 
 	/**

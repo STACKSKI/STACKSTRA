@@ -15,6 +15,7 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 | `ext-curl` | `Curl\*` HTTP client subsystem |
 | `ext-simplexml`, `ext-dom` | `Types\XML` |
 | `ext-fileinfo` | `Filesystem\File` (MIME-type detection) |
+| `ext-zip` | `Filesystem\File::sizeZip()` (ZIP archive sizes) |
 | `ext-posix` | `Etc\Process` (Unix only) |
 
 ## Classes by domain

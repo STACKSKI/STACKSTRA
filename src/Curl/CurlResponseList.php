@@ -7,16 +7,16 @@ use Closure;
 
 class CurlResponseList
 {
-    /** @var CurlResponse[] */
-    protected array $responses = [];
+	/** @var CurlResponse[] */
+	protected array $responses = [];
 
-    /**
-     * @param CurlResponse[] $responses
-     */
-    public function __construct(array $responses = [])
-    {
-        $this->responses = $responses;
-    }
+	/**
+	 * @param CurlResponse[] $responses
+	 */
+	public function __construct(array $responses = [])
+	{
+		$this->responses = $responses;
+	}
 
 	public function add(CurlResponse $response)
 	{
@@ -63,53 +63,53 @@ class CurlResponseList
 		$this->responses = [];
 	}
 
-    public function hasErrors(): bool
-    {
-        foreach ($this->responses as $response)
-        {
-            if (!$response->isHttpCodeOK())
-            {
-                return true;
-            }
-        }
+	public function hasErrors(): bool
+	{
+		foreach ($this->responses as $response)
+		{
+			if (!$response->isHttpCodeOK())
+			{
+				return true;
+			}
+		}
 
-        return false;
-    }
+		return false;
+	}
 
-    public function map(Closure $closure): ?array
-    {
-        $array = [];
+	public function map(Closure $closure): ?array
+	{
+		$array = [];
 
-        foreach ($this->responses as $response)
-        {
-            $result = $closure($response);
+		foreach ($this->responses as $response)
+		{
+			$result = $closure($response);
 
-            if ($result === null)
-            {
-                return null;
-            }
+			if ($result === null)
+			{
+				return null;
+			}
 
-            $array[] = $result;
-        }
+			$array[] = $result;
+		}
 
-        return $array;
-    }
+		return $array;
+	}
 
-    public function getContent($assoc = true): ?array
-    {
-        $result = [];
+	public function getContent($assoc = true): ?array
+	{
+		$result = [];
 
-        foreach ($this->responses as $response)
-        {
-            if ($response->content === null)
-            {
-                return null;
-            }
+		foreach ($this->responses as $response)
+		{
+			if ($response->content === null)
+			{
+				return null;
+			}
 
 			     if ($assoc) { $result[$response->id] = $response->content; }
 			else             { $result[]              = $response->content; }
-        }
+		}
 
-        return $result;
-    }
+		return $result;
+	}
 }

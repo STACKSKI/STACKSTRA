@@ -14,30 +14,30 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(CurlEventArguments::class)]
 class CurlEventArgumentsTest extends TestCase
 {
-    public function testConstruct(): void
-    {
-        // every argument is optional, all default to null
-        $args = new CurlEventArguments();
+	public function testConstruct(): void
+	{
+		// every argument is optional, all default to null
+		$args = new CurlEventArguments();
 
-        $this->assertNull($args->curl);
-        $this->assertNull($args->task);
-        $this->assertNull($args->response);
-        $this->assertNull($args->events);
-        $this->assertNull($args->response_list);
+		$this->assertNull($args->curl);
+		$this->assertNull($args->task);
+		$this->assertNull($args->response);
+		$this->assertNull($args->events);
+		$this->assertNull($args->response_list);
 
-        // each is stored verbatim when provided
-        $curl          = new Curl();
-        $task          = new CurlTask('http://127.0.0.1/placeholder');
-        $response      = new CurlResponse($task);
-        $events        = new CurlEvents();
-        $response_list = new CurlResponseList();
+		// each is stored verbatim when provided
+		$curl          = new Curl();
+		$task          = new CurlTask('http://127.0.0.1/placeholder');
+		$response      = new CurlResponse($task);
+		$events        = new CurlEvents();
+		$response_list = new CurlResponseList();
 
-        $args = new CurlEventArguments($curl, $task, $response, $events, $response_list);
+		$args = new CurlEventArguments($curl, $task, $response, $events, $response_list);
 
-        $this->assertSame($curl, $args->curl);
-        $this->assertSame($task, $args->task);
-        $this->assertSame($response, $args->response);
-        $this->assertSame($events, $args->events);
-        $this->assertSame($response_list, $args->response_list);
-    }
+		$this->assertSame($curl, $args->curl);
+		$this->assertSame($task, $args->task);
+		$this->assertSame($response, $args->response);
+		$this->assertSame($events, $args->events);
+		$this->assertSame($response_list, $args->response_list);
+	}
 }
