@@ -1,5 +1,7 @@
 # STACKSTRA
 
+[![Tests](https://github.com/STACKSKI/STACKSTRA/actions/workflows/tests.yml/badge.svg)](https://github.com/STACKSKI/STACKSTRA/actions/workflows/tests.yml)
+
 Standalone, framework-agnostic PHP helper library: types, cache, filesystem, curl, console, streams and more.
 
 - **Namespace:** `Stackstra\`
@@ -15,6 +17,7 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 | `ext-curl` | `Curl\*` HTTP client subsystem |
 | `ext-simplexml`, `ext-dom` | `Types\XML` |
 | `ext-fileinfo` | `Filesystem\File` (MIME-type detection) |
+| `ext-zip` | `Filesystem\File::sizeZip()` (ZIP archive sizes) |
 | `ext-posix` | `Etc\Process` (Unix only) |
 
 ## Classes by domain
@@ -25,7 +28,7 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 | `Types\Strings` | String manipulation: excerpts, trimming, case, search/replace, parsing, multibyte-safe slicing |
 | `Types\Chars` | Multibyte-aware single-character operations on strings (nth char, random char, counts) |
 | `Types\Boolean` | Boolean helpers (random bool, bool to/from string conversion) |
-| `Types\Integer` | Integer helpers: random ints, int32/uint32 ranges, odd/even checks, unique random sets |
+| `Types\Integer` | Integer helpers: random ints (incl. int32/uint32), odd/even checks, unique random sets |
 | `Types\Floats` | Float helpers: rounding, random floats, epsilon-safe comparisons |
 | `Types\Hex` | Hex string conversions (to int, to binary, printability checks) |
 | `Types\GUID` | GUID/UUID binary to/from hex conversions |
@@ -45,7 +48,7 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 ### Curl: HTTP client subsystem
 | Class | Purpose |
 |---|---|
-| `Curl\Curl` | High-level HTTP client entry point |
+| `Curl\Curl` | High-level HTTP client entry point: parallel requests, retries, immediate/graceful abort, progress |
 | `Curl\CurlOptions` | Typed cURL option builder/container |
 | `Curl\CurlTask` | A single queued cURL request (handle, settings, lifecycle) |
 | `Curl\CurlTasks` | Collection/queue of `CurlTask`s with completion/abort tracking |
@@ -113,7 +116,7 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 | `Lock\Lock` | Classic Unix lock-file implementation |
 | `Cron\Cron` | Simple recurring task scheduler/runner |
 | `CSS\Compressor` | CSS minifier |
-| `Stream\Stream` | In-memory read/write stream wrapper |
+| `Stream\Stream` | In-memory read/write stream wrapper; also defines the int8 to int64 and uint8 to uint64 range constants |
 | `Map\Map` | Fluent key/value map container |
 | `INI\INI` | INI file/string parser |
 
@@ -121,8 +124,18 @@ Standalone, framework-agnostic PHP helper library: types, cache, filesystem, cur
 | Class | Purpose |
 |---|---|
 | `Exceptions\Exceptions` | Triggers errors/warnings/notices at configurable severity levels |
+| `Exceptions\StackstraException` | Thrown for library errors (extends `\Exception`) |
 | `Singleton\Singleton` | Single-instance-per-file lock guard |
 | `Traits\Singleton` | Singleton-instance trait for classes |
+
+## Configuration
+
+Define these constants before loading the library to override the defaults:
+
+| Constant | Default | Purpose |
+|---|---|---|
+| `APP_SYSLOG_FILTER` | `'raw'` | Value for PHP's `syslog.filter` (`'raw'` keeps multi-line messages as one entry); `null` leaves the setting untouched |
+| `APP_CRYPT_HASH_ALGORITHM_DEFAULT` | `'sha512'` | Default hash algorithm for `Math\Crypt` |
 
 ## Optional framework support
 
@@ -140,6 +153,14 @@ Static analysis:
 ```bash
 vendor/bin/phpstan analyse
 ```
+
+Code style (PHP-CS-Fixer with the project's own fixers in `tools/cs-fixer/`):
+
+```bash
+vendor/bin/php-cs-fixer fix
+```
+
+Tests run on every push and pull request via GitHub Actions (`.github/workflows/tests.yml`).
 
 ## About
 

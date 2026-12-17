@@ -4,7 +4,10 @@ namespace Stackstra\Filesystem;
 
 use function Stackstra\false_to_null;
 
+use Stackstra\Types\Items;
 use Stackstra\Types\Strings;
+
+use ZipArchive;
 
 class File
 {
@@ -105,17 +108,12 @@ class File
 
 	public static function pathCombine(...$arguments): string
 	{
+		$arguments = array_values(Items::removeNull($arguments));
+
 		foreach ($arguments as $index => $argument)
 		{
-			if ($argument === null)
-			{
-				unset($arguments[$index]);
-
-				continue;
-			}
-
-			     if ($index == 0) { $arguments[$index] = Strings::trimRight($argument, [DIRECTORY_SEPARATOR     ]); }
-			else                  { $arguments[$index] = Strings::trim     ($argument, [DIRECTORY_SEPARATOR, '.']); }
+			     if ($index == 0) { $arguments[$index] = Strings::trimRight($argument, [DIRECTORY_SEPARATOR]); }
+			else                  { $arguments[$index] = Strings::trim     ($argument, [DIRECTORY_SEPARATOR]); }
 		}
 
 		return implode(DIRECTORY_SEPARATOR, $arguments);
@@ -228,18 +226,23 @@ class File
 	 *
 	 * @return int
 	 */
-	public static function sizeZip(string $file_path): int
+	public static function sizeZip(string $file_path): ?int
 	{
-		$size = 0;
+		$zip = new ZipArchive();
 
-		$resource = zip_open($file_path);
-
-		while ($dir_resource = zip_read($resource))
+		if ($zip->open($file_path, ZipArchive::RDONLY) !== true)
 		{
-			$size += zip_entry_filesize($dir_resource);
+			return null;
 		}
 
-		zip_close($resource);
+		$size = 0;
+
+		for ($i = 0; $i < $zip->numFiles; $i++)
+		{
+			$size += $zip->statIndex($i)['size'];
+		}
+
+		$zip->close();
 
 		return $size;
 	}
@@ -249,9 +252,9 @@ class File
 	 *
 	 * @return string
 	 */
-	public static function mime(string $path): string
+	public static function mime(string $path): ?string
 	{
-		return mime_content_type($path);
+		return false_to_null(@mime_content_type($path));
 	}
 
 	/**

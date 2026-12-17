@@ -9,160 +9,173 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(Console::class)]
 class ConsoleTest extends TestCase
 {
-    public function testIsExist(): void
-    {
-        // running under the CLI SAPI in these tests
-        $this->assertSame(APP_CLI, Console::isExist());
-    }
+	public function testIsExist(): void
+	{
+		// running under the CLI SAPI in these tests
+		$this->assertSame(APP_CLI, Console::isExist());
+	}
 
-    public function testWrite(): void
-    {
-        // default: newline-terminated
-        ob_start();
-        $result = Console::write('hello');
-        $output = ob_get_clean();
+	public function testWrite(): void
+	{
+		// default: newline-terminated
+		ob_start();
 
-        $this->assertTrue($result);
-        $this->assertSame('hello' . PHP_EOL, $output);
+		$result = Console::write('hello');
+		$output = ob_get_clean();
 
-        // replace=true: carriage return instead of newline
-        ob_start();
-        Console::write('hello', replace: true);
-        $output = ob_get_clean();
+		$this->assertTrue($result);
+		$this->assertSame('hello' . PHP_EOL, $output);
 
-        $this->assertSame("hello\r", $output);
+		// replace=true: carriage return instead of newline
+		ob_start();
+		Console::write('hello', replace: true);
 
-        // bold=true: wrapped in ANSI bold codes
-        ob_start();
-        Console::write('hello', bold: true);
-        $output = ob_get_clean();
+		$output = ob_get_clean();
 
-        $this->assertSame(Console::bold('hello') . PHP_EOL, $output);
+		$this->assertSame("hello\r", $output);
 
-        // custom newline argument
-        ob_start();
-        Console::write('hello', newline: '---');
-        $output = ob_get_clean();
+		// bold=true: wrapped in ANSI bold codes
+		ob_start();
+		Console::write('hello', bold: true);
 
-        $this->assertSame('hello---', $output);
-    }
+		$output = ob_get_clean();
 
-    public function testWriteTimestamp(): void
-    {
-        ob_start();
-        Console::writeTimestamp('hello', timestamp_format: 'Y');
-        $output = ob_get_clean();
+		$this->assertSame(Console::bold('hello') . PHP_EOL, $output);
 
-        $this->assertSame('[' . date('Y') . '] hello' . PHP_EOL, $output);
+		// custom newline argument
+		ob_start();
+		Console::write('hello', newline: '---');
 
-        // var omitted (empty string): timestamp only, no trailing " message"
-        ob_start();
-        Console::writeTimestamp(timestamp_format: 'Y');
-        $output = ob_get_clean();
+		$output = ob_get_clean();
 
-        $this->assertSame('[' . date('Y') . ']' . PHP_EOL, $output);
-    }
+		$this->assertSame('hello---', $output);
+	}
 
-    public function testBold(): void
-    {
-        $this->assertSame(Console::colorize('hello', true), Console::bold('hello'));
-    }
+	public function testWriteTimestamp(): void
+	{
+		ob_start();
+		Console::writeTimestamp('hello', timestamp_format: 'Y');
 
-    public function testColorize(): void
-    {
-        // no flags: just the string, wrapped in an empty escape sequence
-        $this->assertSame("\033[m" . 'hello' . "\033[0m", Console::colorize('hello'));
+		$output = ob_get_clean();
 
-        // bold only
-        $this->assertSame("\033[1m" . 'hello' . "\033[0m", Console::colorize('hello', true));
+		$this->assertSame('[' . date('Y') . '] hello' . PHP_EOL, $output);
 
-        // foreground color
-        $this->assertSame("\033[31m" . 'hello' . "\033[0m", Console::colorize('hello', false, 'red'));
+		// var omitted (empty string): timestamp only, no trailing " message"
+		ob_start();
+		Console::writeTimestamp(timestamp_format: 'Y');
 
-        // bold + foreground + background, semicolon-joined in order
-        $this->assertSame("\033[1;31;41m" . 'hello' . "\033[0m", Console::colorize('hello', true, 'red', 'red'));
-    }
+		$output = ob_get_clean();
 
-    public function testLines(): void
-    {
-        ob_start();
-        Console::lines();
-        $output = ob_get_clean();
+		$this->assertSame('[' . date('Y') . ']' . PHP_EOL, $output);
+	}
 
-        $this->assertSame(str_repeat('-', Console::cols()) . PHP_EOL, $output);
+	public function testBold(): void
+	{
+		$this->assertSame(Console::colorize('hello', true), Console::bold('hello'));
+	}
 
-        // custom character
-        ob_start();
-        Console::lines('=');
-        $output = ob_get_clean();
+	public function testColorize(): void
+	{
+		// no flags: just the string, wrapped in an empty escape sequence
+		$this->assertSame("\033[m" . 'hello' . "\033[0m", Console::colorize('hello'));
 
-        $this->assertSame(str_repeat('=', Console::cols()) . PHP_EOL, $output);
-    }
+		// bold only
+		$this->assertSame("\033[1m" . 'hello' . "\033[0m", Console::colorize('hello', true));
 
-    public function testCols(): void
-    {
-        // TODO in the source: always returns the default, regardless of $refresh
-        $this->assertSame(80, Console::cols());
-        $this->assertSame(120, Console::cols(120));
-    }
+		// foreground color
+		$this->assertSame("\033[31m" . 'hello' . "\033[0m", Console::colorize('hello', false, 'red'));
 
-    public function testRows(): void
-    {
-        $this->assertSame(24, Console::rows());
-        $this->assertSame(50, Console::rows(50));
-    }
+		// bold + foreground + background, semicolon-joined in order
+		$this->assertSame("\033[1;31;41m" . 'hello' . "\033[0m", Console::colorize('hello', true, 'red', 'red'));
+	}
 
-    public function testIsExistCommand(): void
-    {
-        $this->assertTrue(Console::isExistCommand('php'));
-        $this->assertFalse(Console::isExistCommand('definitely-not-a-real-command-xyz'));
-    }
+	public function testLines(): void
+	{
+		ob_start();
+		Console::lines();
 
-    public function testClear(): void
-    {
-        ob_start();
-        Console::clear();
-        $output = ob_get_clean();
+		$output = ob_get_clean();
 
-        $this->assertSame("\033[H\033[2J", $output);
-    }
+		$this->assertSame(str_repeat('-', Console::cols()) . PHP_EOL, $output);
 
-    public function testProgress(): void
-    {
-        // current > total: no output at all
-        ob_start();
-        Console::progress(5, 2);
-        $this->assertSame('', ob_get_clean());
+		// custom character
+		ob_start();
+		Console::lines('=');
 
-        // mid-progress: no trailing newline
-        ob_start();
-        Console::progress(5, 10, cells: 10);
-        $output = ob_get_clean();
+		$output = ob_get_clean();
 
-        $this->assertStringContainsString('(05/10)', $output);
-        $this->assertStringContainsString('50.00%', $output);
-        $this->assertStringNotContainsString(PHP_EOL, rtrim($output, PHP_EOL));
+		$this->assertSame(str_repeat('=', Console::cols()) . PHP_EOL, $output);
+	}
 
-        // complete (current == total): trailing newline appended, unless disabled
-        ob_start();
-        Console::progress(10, 10, cells: 10);
-        $output = ob_get_clean();
+	public function testCols(): void
+	{
+		// TODO in the source: always returns the default, regardless of $refresh
+		$this->assertSame(80, Console::cols());
+		$this->assertSame(120, Console::cols(120));
+	}
 
-        $this->assertStringEndsWith(PHP_EOL, $output);
+	public function testRows(): void
+	{
+		$this->assertSame(24, Console::rows());
+		$this->assertSame(50, Console::rows(50));
+	}
 
-        ob_start();
-        Console::progress(10, 10, cells: 10, newline_on_complete: false);
-        $output = ob_get_clean();
+	public function testIsExistCommand(): void
+	{
+		$this->assertTrue(Console::isExistCommand('php'));
+		$this->assertFalse(Console::isExistCommand('definitely-not-a-real-command-xyz'));
+	}
 
-        $this->assertStringEndsNotWith(PHP_EOL, $output);
+	public function testClear(): void
+	{
+		ob_start();
+		Console::clear();
 
-        // labels and postfix are appended with a leading space
-        ob_start();
-        Console::progress(1, 10, label_current: 'done', label_total: 'total', postfix: 'left');
-        $output = ob_get_clean();
+		$output = ob_get_clean();
 
-        $this->assertStringContainsString('done', $output);
-        $this->assertStringContainsString('total', $output);
-        $this->assertStringContainsString('left', $output);
-    }
+		$this->assertSame("\033[H\033[2J", $output);
+	}
+
+	public function testProgress(): void
+	{
+		// current > total: no output at all
+		ob_start();
+		Console::progress(5, 2);
+		$this->assertSame('', ob_get_clean());
+
+		// mid-progress: no trailing newline
+		ob_start();
+		Console::progress(5, 10, cells: 10);
+
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString('(05/10)', $output);
+		$this->assertStringContainsString('50.00%', $output);
+		$this->assertStringNotContainsString(PHP_EOL, rtrim($output, PHP_EOL));
+
+		// complete (current == total): trailing newline appended, unless disabled
+		ob_start();
+		Console::progress(10, 10, cells: 10);
+
+		$output = ob_get_clean();
+
+		$this->assertStringEndsWith(PHP_EOL, $output);
+
+		ob_start();
+		Console::progress(10, 10, cells: 10, newline_on_complete: false);
+
+		$output = ob_get_clean();
+
+		$this->assertStringEndsNotWith(PHP_EOL, $output);
+
+		// labels and postfix are appended with a leading space
+		ob_start();
+		Console::progress(1, 10, label_current: 'done', label_total: 'total', postfix: 'left');
+
+		$output = ob_get_clean();
+
+		$this->assertStringContainsString('done', $output);
+		$this->assertStringContainsString('total', $output);
+		$this->assertStringContainsString('left', $output);
+	}
 }

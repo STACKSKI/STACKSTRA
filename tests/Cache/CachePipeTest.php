@@ -9,132 +9,135 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(CachePipe::class)]
 class CachePipeTest extends TestCase
 {
-    public function testConstruct(): void
-    {
-        // no limit: unbounded
-        $pipe = new CachePipe();
-        $this->assertFalse($pipe->isFull());
+	public function testConstruct(): void
+	{
+		// no limit: unbounded
+		$pipe = new CachePipe();
 
-        // explicit limit
-        $pipe = new CachePipe(1);
-        $pipe->add('a');
-        $this->assertTrue($pipe->isFull());
-    }
+		$this->assertFalse($pipe->isFull());
 
-    public function testAdd(): void
-    {
-        $pipe = new CachePipe(1);
+		// explicit limit
+		$pipe = new CachePipe(1);
+		$pipe->add('a');
+		$this->assertTrue($pipe->isFull());
+	}
 
-        $this->assertTrue($pipe->add('a'));
+	public function testAdd(): void
+	{
+		$pipe = new CachePipe(1);
 
-        // rejected once full
-        $this->assertFalse($pipe->add('b'));
+		$this->assertTrue($pipe->add('a'));
 
-        // force=true bypasses the limit
-        $this->assertTrue($pipe->add('b', true));
-        $this->assertSame(['a', 'b'], $pipe->get());
-    }
+		// rejected once full
+		$this->assertFalse($pipe->add('b'));
 
-    public function testTake(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
+		// force=true bypasses the limit
+		$this->assertTrue($pipe->add('b', true));
+		$this->assertSame(['a', 'b'], $pipe->get());
+	}
 
-        // FIFO: take() removes from the front
-        $this->assertSame('a', $pipe->take());
-        $this->assertSame('b', $pipe->take());
+	public function testTake(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
 
-        // empty pipe: null instead of throwing
-        $this->assertNull($pipe->take());
-    }
+		// FIFO: take() removes from the front
+		$this->assertSame('a', $pipe->take());
+		$this->assertSame('b', $pipe->take());
 
-    public function testGet(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
+		// empty pipe: null instead of throwing
+		$this->assertNull($pipe->take());
+	}
 
-        $this->assertSame(['a', 'b'], $pipe->get());
-    }
+	public function testGet(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
 
-    public function testGetFirst(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
-        $pipe->add('c');
+		$this->assertSame(['a', 'b'], $pipe->get());
+	}
 
-        // default n=1: a single scalar
-        $this->assertSame('a', $pipe->getFirst());
+	public function testGetFirst(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
+		$pipe->add('c');
 
-        // explicit n
-        $this->assertSame(['a', 'b'], array_values($pipe->getFirst(2)));
-    }
+		// default n=1: a single scalar
+		$this->assertSame('a', $pipe->getFirst());
 
-    public function testGetLast(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
-        $pipe->add('c');
+		// explicit n
+		$this->assertSame(['a', 'b'], array_values($pipe->getFirst(2)));
+	}
 
-        // default n=1: a single scalar
-        $this->assertSame('c', $pipe->getLast());
+	public function testGetLast(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
+		$pipe->add('c');
 
-        // explicit n
-        $this->assertSame(['b', 'c'], array_values($pipe->getLast(2)));
-    }
+		// default n=1: a single scalar
+		$this->assertSame('c', $pipe->getLast());
 
-    public function testIsFirst(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
+		// explicit n
+		$this->assertSame(['b', 'c'], array_values($pipe->getLast(2)));
+	}
 
-        // loose comparison
-        $this->assertTrue($pipe->isFirst('a'));
-        $this->assertFalse($pipe->isFirst('b'));
-    }
+	public function testIsFirst(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
 
-    public function testIsLast(): void
-    {
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $pipe->add('b');
+		// loose comparison
+		$this->assertTrue($pipe->isFirst('a'));
+		$this->assertFalse($pipe->isFirst('b'));
+	}
 
-        $this->assertTrue($pipe->isLast('b'));
-        $this->assertFalse($pipe->isLast('a'));
-    }
+	public function testIsLast(): void
+	{
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$pipe->add('b');
 
-    public function testCount(): void
-    {
-        $pipe = new CachePipe();
-        $this->assertSame(0, $pipe->count());
+		$this->assertTrue($pipe->isLast('b'));
+		$this->assertFalse($pipe->isLast('a'));
+	}
 
-        $pipe->add('a');
-        $this->assertSame(1, $pipe->count());
-    }
+	public function testCount(): void
+	{
+		$pipe = new CachePipe();
 
-    public function testIsEmpty(): void
-    {
-        $pipe = new CachePipe();
-        $this->assertTrue($pipe->isEmpty());
+		$this->assertSame(0, $pipe->count());
 
-        $pipe->add('a');
-        $this->assertFalse($pipe->isEmpty());
-    }
+		$pipe->add('a');
+		$this->assertSame(1, $pipe->count());
+	}
 
-    public function testIsFull(): void
-    {
-        // no limit: never full
-        $pipe = new CachePipe();
-        $pipe->add('a');
-        $this->assertFalse($pipe->isFull());
+	public function testIsEmpty(): void
+	{
+		$pipe = new CachePipe();
 
-        // at limit
-        $pipe = new CachePipe(1);
-        $pipe->add('a');
-        $this->assertTrue($pipe->isFull());
-    }
+		$this->assertTrue($pipe->isEmpty());
+
+		$pipe->add('a');
+		$this->assertFalse($pipe->isEmpty());
+	}
+
+	public function testIsFull(): void
+	{
+		// no limit: never full
+		$pipe = new CachePipe();
+		$pipe->add('a');
+		$this->assertFalse($pipe->isFull());
+
+		// at limit
+		$pipe = new CachePipe(1);
+		$pipe->add('a');
+		$this->assertTrue($pipe->isFull());
+	}
 }

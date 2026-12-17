@@ -4,9 +4,10 @@ namespace Stackstra\Types;
 
 use Stackstra\Exceptions\Exceptions;
 use Stackstra\Lang\English;
-use Stackstra\Stream\Stream;
+use Stackstra\Regexp\Regexp;
 
 use function Stackstra\false_to_null;
+use function Stackstra\get;
 
 if (!defined('APP_STRING_NEWLINE_WIN')) define('APP_STRING_NEWLINE_WIN', chr(0xD) . chr(0xA)); # 0xD 0xA <=> CL RF <=> \r\n (Windows)
 if (!defined('APP_STRING_NEWLINE_LIN')) define('APP_STRING_NEWLINE_LIN',            chr(0xA)); #     0xA <=>    RF <=>   \n (Linux)
@@ -22,29 +23,26 @@ class Strings
 	 */
 	public static function rand(int $length = 32, string $alphabet = English::ALPHABET): string
 	{
-		$alphabet_length = self::length($alphabet);
+		$chars = static::chars($alphabet);
+		$max   = count($chars) - 1;
 
 		try
 		{
-			$stream = random_bytes($length * 2);
+			$result = '';
+
+			for ($i = 0; $i < $length; $i++)
+			{
+				$result .= $chars[random_int(0, $max)];
+			}
+
+			return $result;
 		}
 		catch (\Throwable $e)
 		{
 			Exceptions::warning($e->getMessage());
 
-			$stream = self::randMersenne($length, $alphabet);
+			return static::randMersenne($length, $alphabet);
 		}
-
-		$bytes = Stream::decodeUint16($stream);
-
-		$result = '';
-
-		foreach ($bytes as $byte)
-		{
-			$result .= $alphabet[$byte % $alphabet_length];
-		}
-
-		return $result;
 	}
 
 	/**
@@ -454,7 +452,7 @@ class Strings
 
 		if ($pos !== false)
 		{
-			$string = substr_replace($string, $replace, $pos, static::size($substring));
+			$string = static::read($string, $pos) . $replace . static::read($string, null, $pos + static::length($substring));
 		}
 
 		return $string;
@@ -489,7 +487,7 @@ class Strings
 
 		if ($pos !== false)
 		{
-			$string = substr_replace($string, $replace, $pos, static::size($substring));
+			$string = static::read($string, $pos) . $replace . static::read($string, null, $pos + static::length($substring));
 		}
 
 		return $string;
@@ -510,25 +508,28 @@ class Strings
 	 */
 	public static function replaceBetween(string $string, string $substring_one, string $substring_two, string $replace, bool $include_first_border = false, bool $include_second_border = false, ?int $offset = null): string
 	{
-		$substring = static::readBetween($string, $substring_one, $substring_two, $include_first_border, $include_second_border, $offset);
+		$pos_one = static::find($string, $substring_one, $offset);
 
-		if ($substring === null)
+		if ($pos_one === false)
 		{
 			return $string;
 		}
 
-		return static::replace($string, $substring, $replace);
+		$size_one = static::length($substring_one);
+
+		$pos_two = static::find($string, $substring_two, $pos_one + $size_one);
+
+		if ($pos_two === false)
+		{
+			return $string;
+		}
+
+		$start = $include_first_border  ? $pos_one : $pos_one + $size_one;
+		$end   = $include_second_border ? $pos_two + static::length($substring_two) : $pos_two;
+
+		return static::read($string, $start) . $replace . static::read($string, null, $end);
 	}
 
-	/**
-	 * Remove last occurrence of string
-	 *
-	 * @param string $string
-	 * @param string $substring
-	 * @param bool   $case_sensitive
-	 *
-	 * @return string
-	 */
 	public static function remove(string $string, string $substring, bool $case_sensitive = true): string
 	{
 		return static::replace($string, $substring, '', $case_sensitive);
@@ -548,15 +549,6 @@ class Strings
 		return static::replaceFirst($string, $substring, '', $case_sensitive);
 	}
 
-	/**
-	 * Remove first occurrence of string
-	 *
-	 * @param string $string
-	 * @param string $substring
-	 * @param bool   $case_sensitive
-	 *
-	 * @return string
-	 */
 	public static function removeLast(string $string, string $substring, bool $case_sensitive = true): string
 	{
 		return static::replaceLast($string, $substring, '', $case_sensitive);
@@ -575,7 +567,7 @@ class Strings
 
 		foreach ($lines as $index => $line)
 		{
-			if (!static::trim($line))
+			if (static::isEmpty(static::trim($line)))
 			{
 				unset ($lines[$index]);
 			}
@@ -610,10 +602,16 @@ class Strings
 			}
 
 
-			$offset_one = static::find($string, $substring_one, $offset,         $case_sensitive);
-			$offset_two = static::find($string, $substring_two, $offset_one + 1, $case_sensitive);
+			$offset_one = static::find($string, $substring_one, $offset, $case_sensitive);
 
-			if ($offset_one === false or $offset_two === false)
+			if ($offset_one === false)
+			{
+				break;
+			}
+
+			$offset_two = static::find($string, $substring_two, $offset_one + $length_one, $case_sensitive);
+
+			if ($offset_two === false)
 			{
 				break;
 			}
@@ -763,14 +761,14 @@ class Strings
 			return null;
 		}
 
-		$pos_two = static::find($string, $substring_two, $pos_one + 1);
+		$size_one = static::length($substring_one);
+
+		$pos_two = static::find($string, $substring_two, $pos_one + $size_one);
 
 		if ($pos_two === false)
 		{
 			return null;
 		}
-
-		$size_one = static::length($substring_one);
 
 		$substring = static::read($string, $pos_two - $pos_one - $size_one, $pos_one + $size_one);
 
@@ -1215,7 +1213,7 @@ class Strings
 		$array = Items::permutation(explode($delimiter, $string));
 
 
-		$result = null;
+		$result = [];
 
 		foreach ($array as $item)
 		{
@@ -1256,7 +1254,7 @@ class Strings
 	 */
 	public static function last(string $string, string $delimiter = PHP_EOL): ?string
 	{
-		$count = static::countLines($string);
+		$count = static::countLines($string, $delimiter);
 
 		return static::line($string, $count, $delimiter);
 	}
@@ -1532,11 +1530,11 @@ class Strings
 	 *
 	 * @return string
 	 */
-	public static function word(string $string, int $number, ?string $charlist = null): string
+	public static function word(string $string, int $number, ?string $charlist = null): ?string
 	{
 		# TODO: rename to word_nth or nth_word?
 
-		return str_word_count($string, 1, $charlist)[$number - 1];
+		return get(str_word_count($string, 1, $charlist), $number - 1);
 	}
 
 	/**
@@ -1576,19 +1574,9 @@ class Strings
 		return str_word_count($string, 1, $charlist);
 	}
 
-	/**
-	 * Strips everything except digits and a leading sign, then drops a leading '+'
-	 */
 	public static function digits(string $string): string
 	{
-		$string = filter_var($string, FILTER_SANITIZE_NUMBER_INT);
-
-		if (static::startsWith($string, '+'))
-		{
-			$string = Chars::removeFirst($string);
-		}
-
-		return $string;
+		return Regexp::keepNum($string);
 	}
 
 	/**
@@ -1622,7 +1610,7 @@ class Strings
 	/**
 	 * Strips every char not present in $allowed_chars
 	 */
-	public static function escape(string $string, ?string $allowed_chars = English::ALPHABET): string
+	public static function escape(string $string, string $allowed_chars = English::ALPHABET): string
 	{
 		$allowed_chars = static::chars($allowed_chars);
 		$allowed_chars = array_flip($allowed_chars);
@@ -1701,7 +1689,7 @@ class Strings
 	 */
 	public static function isSerialized(string $string): bool
 	{
-		return @unserialize($string) !== false;
+		return $string === serialize(false) || @unserialize($string, ['allowed_classes' => false]) !== false;
 	}
 
 	/**
@@ -1714,7 +1702,7 @@ class Strings
 	 */
 	public static function isEmpty(string $string): bool
 	{
-		return empty($string);
+		return $string === '';
 	}
 
 	/**
@@ -1768,7 +1756,7 @@ class Strings
 
 	public static function isJSON(string $string): bool
 	{
-		return @json_decode($string) !== null;
+		return json_validate($string);
 	}
 
 	public static function parseFloat(string $string): ?float
@@ -1785,7 +1773,7 @@ class Strings
 
 	public static function parseInt(string $string): ?int
 	{
-		$result = filter_var($string, FILTER_SANITIZE_NUMBER_INT);
+		$result = filter_var($string, FILTER_SANITIZE_NUMBER_FLOAT, FILTER_FLAG_ALLOW_FRACTION);
 
 		if ($result === false or !is_numeric($result))
 		{
@@ -1975,8 +1963,12 @@ class Strings
 	 */
 	public static function toSnakecase(string $string): string
 	{
-		$string = str_replace([' ', '__', '__'], '_', $string);
-		$string = preg_replace('/(?!_)\p{P}/u', '', $string);
+		$string = preg_replace('/[\s\p{P}]+/u', '_', $string);
+
+		if ($string === null)
+		{
+			Exceptions::error(preg_last_error_msg());
+		}
 
 		$string_lowercase = static::toLowercase($string);
 
@@ -2015,6 +2007,13 @@ class Strings
 			{
 				$result .= $chars_lowercase[$index];
 			}
+		}
+
+		$result = preg_replace('/_+/', '_', $result);
+
+		if ($result === null)
+		{
+			Exceptions::error(preg_last_error_msg());
 		}
 
 		return trim($result, '_');

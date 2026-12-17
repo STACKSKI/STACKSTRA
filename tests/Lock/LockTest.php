@@ -9,125 +9,129 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(Lock::class)]
 class LockTest extends TestCase
 {
-    private string $path;
+	private string $path;
 
-    protected function setUp(): void
-    {
-        parent::setUp();
+	protected function setUp(): void
+	{
+		parent::setUp();
 
-        $this->path = sys_get_temp_dir() . '/' . $this->faker->uuid() . '.lock';
-    }
+		$this->path = sys_get_temp_dir() . '/' . $this->faker->uuid() . '.lock';
+	}
 
-    protected function tearDown(): void
-    {
-        @unlink($this->path);
-    }
+	protected function tearDown(): void
+	{
+		@unlink($this->path);
+	}
 
-    public function testConstruct(): void
-    {
-        // explicit path: lock() creates that exact file
-        $lock = new Lock($this->path);
-        $this->assertFileDoesNotExist($this->path);
-        $lock->lock();
-        $this->assertFileExists($this->path);
+	public function testConstruct(): void
+	{
+		// explicit path: lock() creates that exact file
+		$lock = new Lock($this->path);
 
-        // path omitted: a fresh temp file is used instead
-        $auto = new Lock();
-        $this->assertTrue($auto->lock());
-    }
+		$this->assertFileDoesNotExist($this->path);
+		$lock->lock();
+		$this->assertFileExists($this->path);
 
-    public function testLock(): void
-    {
-        $lock = new Lock($this->path);
+		// path omitted: a fresh temp file is used instead
+		$auto = new Lock();
 
-        // first lock succeeds and writes this process's PID into the file
-        $this->assertTrue($lock->lock());
-        $this->assertTrue($lock->is_locked());
-        $this->assertSame((string) getmypid(), file_get_contents($this->path));
+		$this->assertTrue($auto->lock());
+	}
 
-        // a second Lock instance on the same still-running-PID file is rejected outright
-        $second = new Lock($this->path);
-        $this->assertFalse($second->lock());
-    }
+	public function testLock(): void
+	{
+		$lock = new Lock($this->path);
 
-    public function testUnlock(): void
-    {
-        $lock = new Lock($this->path);
-        $lock->lock();
+		// first lock succeeds and writes this process's PID into the file
+		$this->assertTrue($lock->lock());
+		$this->assertTrue($lock->is_locked());
+		$this->assertSame((string) getmypid(), file_get_contents($this->path));
 
-        $this->assertTrue($lock->unlock());
-        $this->assertFalse($lock->is_locked());
+		// a second Lock instance on the same still-running-PID file is rejected outright
+		$second = new Lock($this->path);
 
-        // unlocking an already-unlocked instance is a no-op that returns false
-        $this->assertFalse($lock->unlock());
-    }
+		$this->assertFalse($second->lock());
+	}
 
-    public function testIsLocked(): void
-    {
-        $lock = new Lock($this->path);
+	public function testUnlock(): void
+	{
+		$lock = new Lock($this->path);
+		$lock->lock();
 
-        $this->assertFalse($lock->is_locked());
+		$this->assertTrue($lock->unlock());
+		$this->assertFalse($lock->is_locked());
 
-        $lock->lock();
-        $this->assertTrue($lock->is_locked());
+		// unlocking an already-unlocked instance is a no-op that returns false
+		$this->assertFalse($lock->unlock());
+	}
 
-        $lock->unlock();
-        $this->assertFalse($lock->is_locked());
-    }
+	public function testIsLocked(): void
+	{
+		$lock = new Lock($this->path);
 
-    public function testCreate(): void
-    {
-        $lock = new Lock($this->path);
+		$this->assertFalse($lock->is_locked());
 
-        // no argument: uses the instance's own path
-        $this->assertFileDoesNotExist($this->path);
-        $this->assertTrue($lock->create());
-        $this->assertFileExists($this->path);
+		$lock->lock();
+		$this->assertTrue($lock->is_locked());
 
-        // explicit path argument overrides the instance's path
-        $other = sys_get_temp_dir() . '/' . $this->faker->uuid() . '.lock';
-        $this->assertTrue($lock->create($other));
-        $this->assertFileExists($other);
-        @unlink($other);
-    }
+		$lock->unlock();
+		$this->assertFalse($lock->is_locked());
+	}
 
-    public function testTruncate(): void
-    {
-        $lock = new Lock($this->path);
-        $lock->lock(); // opens the file handle and writes the PID
+	public function testCreate(): void
+	{
+		$lock = new Lock($this->path);
 
-        clearstatcache(true, $this->path);
+		// no argument: uses the instance's own path
+		$this->assertFileDoesNotExist($this->path);
+		$this->assertTrue($lock->create());
+		$this->assertFileExists($this->path);
 
-        $this->assertGreaterThan(0, filesize($this->path));
+		// explicit path argument overrides the instance's path
+		$other = sys_get_temp_dir() . '/' . $this->faker->uuid() . '.lock';
 
-        $this->assertTrue($lock->truncate());
+		$this->assertTrue($lock->create($other));
+		$this->assertFileExists($other);
+		@unlink($other);
+	}
 
-        clearstatcache(true, $this->path);
+	public function testTruncate(): void
+	{
+		$lock = new Lock($this->path);
+		$lock->lock(); // opens the file handle and writes the PID
 
-        $this->assertSame(0, filesize($this->path));
-    }
+		clearstatcache(true, $this->path);
 
-    public function testWrite(): void
-    {
-        $lock = new Lock($this->path);
-        $lock->lock();
-        $lock->truncate();
+		$this->assertGreaterThan(0, filesize($this->path));
 
-        $bytes = $lock->write('hello');
+		$this->assertTrue($lock->truncate());
 
-        $this->assertSame(5, $bytes);
-        $this->assertSame('hello', file_get_contents($this->path));
-    }
+		clearstatcache(true, $this->path);
 
-    public function testDelete(): void
-    {
-        $lock = new Lock($this->path);
-        $lock->lock();
+		$this->assertSame(0, filesize($this->path));
+	}
 
-        $this->assertTrue($lock->delete());
-        $this->assertFileDoesNotExist($this->path);
+	public function testWrite(): void
+	{
+		$lock = new Lock($this->path);
+		$lock->lock();
+		$lock->truncate();
 
-        // nothing left to delete: file handle is null and the path no longer exists
-        $this->assertFalse($lock->delete());
-    }
+		$bytes = $lock->write('hello');
+
+		$this->assertSame(5, $bytes);
+		$this->assertSame('hello', file_get_contents($this->path));
+	}
+
+	public function testDelete(): void
+	{
+		$lock = new Lock($this->path);
+		$lock->lock();
+
+		$this->assertTrue($lock->delete());
+		$this->assertFileDoesNotExist($this->path);
+
+		// nothing left to delete: file handle is null and the path no longer exists
+		$this->assertFalse($lock->delete());
+	}
 }

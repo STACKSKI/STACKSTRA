@@ -106,13 +106,19 @@ const MASK_60 = 576460752303423488;
 const MASK_61 = 1152921504606846976;
 const MASK_62 = 2305843009213693952;
 const MASK_63 = 4611686018427387904;
+const MASK_64 = PHP_INT_MIN;
 
 
 # https://bugs.php.net/bug.php?id=77913
 # -------------------------------------
 # multiline syslog support
 
-ini_set('syslog.filter', 'raw');
+if (!defined('APP_SYSLOG_FILTER')) { define('APP_SYSLOG_FILTER', 'raw'); }
+
+if (APP_SYSLOG_FILTER !== null)
+{
+	ini_set('syslog.filter', APP_SYSLOG_FILTER);
+}
 
 
 $namespace = explode('\\', __NAMESPACE__);
@@ -121,7 +127,7 @@ $namespace = reset($namespace);
 define('APP_NAMESPACE', $namespace);
 
 if (!defined('APP_CLI'))           { define('APP_CLI',           php_sapi_name() == 'cli'); }
-if (!defined('APP_CLI_ARGUMENTS')) { define('APP_CLI_ARGUMENTS', ini_get('register_argc_argv')); }
+if (!defined('APP_CLI_ARGUMENTS')) { define('APP_CLI_ARGUMENTS', APP_CLI || ini_get('register_argc_argv')); }
 
 if (!defined('APP_AJAX'))
 {
@@ -180,10 +186,10 @@ function is_nullptr($variable)
  *
  * # you can also specify a default value for return if the specified array element not found
  *
- * $undefined = get('undefined', $array);              # NULL
- * $undefined = get('undefined', $array, 1);           # int(1)
- * $undefined = get('undefined', $array, false);       # bool(false)
- * $undefined = get('undefined', $array, "not found"); # string(9) "not found"
+ * $undefined = get($array, 'undefined');              # NULL
+ * $undefined = get($array, 'undefined', 1);           # int(1)
+ * $undefined = get($array, 'undefined', false);       # bool(false)
+ * $undefined = get($array, 'undefined', "not found"); # string(9) "not found"
  *
  * @param mixed $src
  * @param mixed $what
@@ -204,13 +210,18 @@ function get(mixed $src, $what = null, $default = null): mixed
 	{
 		$result = [];
 
-
-		$is_array = is_array($default) || is_object($default);
-
 		foreach ($what as $key => $val)
 		{
-			     if ($is_array) { $result[$val] = get($default, $key); }
-			else                { $result[$val] = $default;            }
+			$src_key = is_int($key) ? $val : $key;
+
+			$value = get($src, $src_key, NULLPTR);
+
+			if (is_nullptr($value))
+			{
+				$value = is_array($default) ? get($default, $src_key) : value($default);
+			}
+
+			$result[$val] = $value;
 		}
 
 		return $result;
@@ -234,7 +245,7 @@ function get(mixed $src, $what = null, $default = null): mixed
 			return $src->{$what};
 		}
 	}
-	else if (isset($src[$what]) or ($src !== null and array_key_exists($what, $src)))
+	else if (is_array($src) and (isset($src[$what]) or array_key_exists($what, $src)))
 	{
 		# https://www.php.net/manual/en/function.array-key-exists.php#107786
 		# isset + array_key_exists is faster than array_key_exists
@@ -446,19 +457,15 @@ function value(mixed $value): mixed
 	return $value;
 }
 
-function cacher($index = null): Cache
+function cacher(int|string|null $index = null): Cache
 {
-	static $cachers;
+	static $default;
+	static $cachers = [];
 
-	if ($cachers === null)
+	if ($index === null)
 	{
-		$cachers = [];
+		return $default ??= new Cache();
 	}
 
-	if (!array_key_exists($index, $cachers))
-	{
-		$cachers[$index] = new Cache();
-	}
-
-	return $cachers[$index];
+	return $cachers[$index] ??= new Cache();
 }

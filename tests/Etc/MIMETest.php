@@ -9,18 +9,18 @@ use Stackstra\Etc\MIME;
 #[CoversClass(MIME::class)]
 class MIMETest extends TestCase
 {
-    public function testIsImage(): void
-    {
-        $this->assertTrue(MIME::isImage('image/png'));
+	public function testIsImage(): void
+	{
+		$this->assertTrue(MIME::isImage('image/png'));
 
-        $this->assertFalse(MIME::isImage('audio/mpeg'));
-        $this->assertFalse(MIME::isImage('text/html'));
-    }
+		$this->assertFalse(MIME::isImage('audio/mpeg'));
+		$this->assertFalse(MIME::isImage('text/html'));
+	}
 
-    public function testIsAudio(): void
-    {
-        $this->assertTrue(MIME::isAudio('audio/mpeg'));
+	public function testIsAudio(): void
+	{
+		$this->assertTrue(MIME::isAudio('audio/mpeg'));
 
-        $this->assertFalse(MIME::isAudio('image/png'));
-    }
+		$this->assertFalse(MIME::isAudio('image/png'));
+	}
 }

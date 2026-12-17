@@ -22,7 +22,7 @@ class CurlThrottle
 		return $this->options->throttle_slots();
 	}
 
-	public function interval(): ?int
+	public function interval(): int|float|null
 	{
 		return $this->options->throttle_interval();
 	}
@@ -86,6 +86,30 @@ class CurlThrottle
 		$now = self::now($now);
 
 		$this->timestamps[] = $now;
+	}
+
+	public function isReady(?float $now = null): bool
+	{
+		if (!$this->isActive())
+		{
+			return true;
+		}
+
+		$now = static::now($now);
+
+		$interval_next_at = $this->intervalNextAt();
+
+		if ($interval_next_at !== null && $now >= $interval_next_at)
+		{
+			$this->intervalReset();
+		}
+
+		return $this->hasSlotsAvailable();
+	}
+
+	public function secondsUntilReady(?float $now = null): float
+	{
+		return max(0, (float) $this->intervalNextAt() - static::now($now));
 	}
 
 	public function trigger(int $count_tasks_incomplete, ?float $now = null): int

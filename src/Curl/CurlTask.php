@@ -3,6 +3,7 @@
 namespace Stackstra\Curl;
 
 use Stackstra\Exceptions\Exceptions;
+use Stackstra\Types\Items;
 use Stackstra\Types\Strings;
 
 use CurlHandle;
@@ -22,7 +23,12 @@ class CurlTask
 	public int|float|null $connection_timestamp = null;
 	public int            $connection_attempts  = 0;
 
+	public bool $aborting = false;
+
 	public array $settings;
+
+	/** @var array<string, string> name => value */
+	private array $headers = [];
 
 
 	/** @var CurlResponse */
@@ -32,8 +38,7 @@ class CurlTask
 	{
 		$this->url = $url;
 
-		     if ($id === null) { $this->id = $this->url; }
-		else                   { $this->id = $id;        }
+		$this->id = $id;
 
 		$this->settings = $settings;
 
@@ -57,7 +62,8 @@ class CurlTask
 			static::enableRedirects();
 			static::enableReturnTransfer();
 			static::disablePost();
-			static::disableSslVerification();
+			static::enableSslVerification();
+			static::enableSslVerificationHost();
 		}
 	}
 
@@ -100,19 +106,36 @@ class CurlTask
 		return static::set(CURLOPT_COOKIE, $cookie);
 	}
 
-	public function setHeader($header)
+	public function setHeader(array $headers)
 	{
-		if (is_array($header))
+		foreach ($headers as $key => $val)
 		{
-			$header = implode(PHP_EOL, $header);
+			$this->headers[static::findHeader($key) ?? $key] = $val;
 		}
 
-		if (is_string($header))
+		$lines = [];
+
+		foreach ($this->headers as $key => $val)
 		{
-			$header = [$header];
+			$lines[] = $key . ': ' . $val;
 		}
 
-		return static::set(CURLOPT_HTTPHEADER, $header);
+		return static::set(CURLOPT_HTTPHEADER, $lines);
+	}
+
+	public function findHeader(string $name): ?string
+	{
+		$name = Strings::toLowercase($name);
+
+		foreach (Items::keys($this->headers) as $key)
+		{
+			if (Strings::toLowercase($key) === $name)
+			{
+				return $key;
+			}
+		}
+
+		return null;
 	}
 
 	public function setPost($post_fields)
@@ -127,25 +150,18 @@ class CurlTask
 
 	public function setJson($post_fields)
 	{
-		$json = json_encode($post_fields);
+		$json = json_encode($post_fields, JSON_THROW_ON_ERROR);
 
-		return static::enablePost() && static::set(CURLOPT_POSTFIELDS, $json) and
-		                               static::set(CURLOPT_HTTPHEADER,
-		                               [
-		                                   'Content-Type: application/json',
-		                                   'Content-Length: ' . Strings::size($json)
-		                               ]);
+		return static::enablePost() && static::set(CURLOPT_POSTFIELDS, $json) &&
+		       static::setHeader([
+		           'Content-Type'   => 'application/json',
+		           'Content-Length' => Strings::size($json),
+		       ]);
 	}
 
 	public function setPut($data = '')
 	{
-		$file = tmpfile();
-
-		fwrite($file, $data);
-
-		fseek($file, 0);
-
-		return static::enablePut() and static::set(CURLOPT_INFILE, $file) and static::set(CURLOPT_INFILESIZE, Strings::size($data));
+		return static::enablePut() and static::set(CURLOPT_POSTFIELDS, $data);
 	}
 
 	/**
@@ -237,8 +253,8 @@ class CurlTask
 	{
 		$result = true;
 
-		if ($receive !== null) { $result = $result and static::set(CURLOPT_MAX_RECV_SPEED_LARGE, $receive); }
-		if ($send !== null)    { $result = $result and static::set(CURLOPT_MAX_SEND_SPEED_LARGE, $send);    }
+		if ($receive !== null) { $result = $result && static::set(CURLOPT_MAX_RECV_SPEED_LARGE, $receive); }
+		if ($send !== null)    { $result = $result && static::set(CURLOPT_MAX_SEND_SPEED_LARGE, $send);    }
 
 		return $result;
 	}
@@ -270,9 +286,9 @@ class CurlTask
 
 	public function useHttp3()
 	{
-		if (!defined('CURL_HTTP_VERSION_3'))
+		if (!(curl_version()['features'] & CURL_VERSION_HTTP3))
 		{
-			return Exceptions::warning('CURL_HTTP_VERSION_3 is not available (curl built without HTTP/3 support)');
+			return Exceptions::warning('HTTP/3 is not available (libcurl built without HTTP/3 support)');
 		}
 
 		return static::setHttpVersion(CURL_HTTP_VERSION_3);
@@ -287,8 +303,8 @@ class CurlTask
 	{
 		$result = static::set(CURLOPT_TCP_KEEPALIVE, $enable);
 
-		if ($idle !== null)     { $result = $result and static::set(CURLOPT_TCP_KEEPIDLE,  $idle);     }
-		if ($interval !== null) { $result = $result and static::set(CURLOPT_TCP_KEEPINTVL, $interval); }
+		if ($idle !== null)     { $result = $result && static::set(CURLOPT_TCP_KEEPIDLE,  $idle);     }
+		if ($interval !== null) { $result = $result && static::set(CURLOPT_TCP_KEEPINTVL, $interval); }
 
 		return $result;
 	}
@@ -308,7 +324,7 @@ class CurlTask
 
 	public function enableDelete()              { return static::set(CURLOPT_CUSTOMREQUEST, 'DELETE'); } # DELETE
 	public function enablePatch()               { return static::set(CURLOPT_CUSTOMREQUEST, 'PATCH');  } # PATCH
-	public function enablePut()                 { return static::set(CURLOPT_PUT,            true);    } # PUT
+	public function enablePut()                 { return static::set(CURLOPT_CUSTOMREQUEST, 'PUT');    } # PUT
 	public function enablePost()                { return static::set(CURLOPT_POST,           true);    } # POST
 	public function enableGet()                 { return static::set(CURLOPT_HTTPGET,        true);    } # GET
 	public function enableHead()                { return static::set(CURLOPT_NOBODY,         true);    } # HEAD
@@ -321,7 +337,7 @@ class CurlTask
 
 	public function disableDelete()             { return static::set(CURLOPT_CUSTOMREQUEST,  null);    } # DELETE
 	public function disablePatch()              { return static::set(CURLOPT_CUSTOMREQUEST,  null);    } # PATCH
-	public function disablePut()                { return static::set(CURLOPT_PUT,            false);   } # PUT
+	public function disablePut()                { return static::set(CURLOPT_CUSTOMREQUEST,  null);    } # PUT
 	public function disablePost()               { return static::set(CURLOPT_POST,           false);   } # POST
 	public function disableHead()               { return static::set(CURLOPT_NOBODY,         false);   } # HEAD
 	public function disableRedirects()          { return static::set(CURLOPT_FOLLOWLOCATION, false);   }

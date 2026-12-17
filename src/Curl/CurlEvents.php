@@ -200,4 +200,5 @@ class CurlEvents
 	public function countSuccess():     int { return $this->count(self::ON_SUCCESS);      }
 	public function countError():       int { return $this->count(self::ON_ERROR);        }
 	public function countAbort():       int { return $this->count(self::ON_ABORT);        }
+	public function countAbortAll():    int { return $this->count(self::ON_ABORT_ALL);    }
 }

@@ -116,7 +116,7 @@ class Chars
 	 */
 	public static function removeLast(string $string, int $count = 1): string
 	{
-		return mb_substr($string, 0, -$count);
+		return mb_substr($string, 0, max(0, static::count($string) - $count));
 	}
 
 	/**

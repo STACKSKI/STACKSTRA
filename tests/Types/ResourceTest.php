@@ -9,22 +9,22 @@ use Stackstra\Types\Resource;
 #[CoversClass(Resource::class)]
 class ResourceTest extends TestCase
 {
-    public function testInfo(): void
-    {
-        $resource = fopen('php://temp', 'r+');
+	public function testInfo(): void
+	{
+		$resource = fopen('php://temp', 'r+');
 
-        $this->assertSame('php://temp', Resource::info($resource, 'uri'));
-        $this->assertArrayHasKey('mode', Resource::info($resource));
+		$this->assertSame('php://temp', Resource::info($resource, 'uri'));
+		$this->assertArrayHasKey('mode', Resource::info($resource));
 
-        fclose($resource);
-    }
+		fclose($resource);
+	}
 
-    public function testPath(): void
-    {
-        $resource = fopen('php://temp', 'r+');
+	public function testPath(): void
+	{
+		$resource = fopen('php://temp', 'r+');
 
-        $this->assertSame('php://temp', Resource::path($resource));
+		$this->assertSame('php://temp', Resource::path($resource));
 
-        fclose($resource);
-    }
+		fclose($resource);
+	}
 }

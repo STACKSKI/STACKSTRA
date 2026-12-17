@@ -9,10 +9,10 @@ use Stackstra\Etc\Nullptr;
 #[CoversClass(Nullptr::class)]
 class NullptrTest extends TestCase
 {
-    public function testInstance(): void
-    {
-        $this->assertInstanceOf(Nullptr::class, Nullptr::instance());
+	public function testInstance(): void
+	{
+		$this->assertInstanceOf(Nullptr::class, Nullptr::instance());
 
-        $this->assertSame(Nullptr::instance(), Nullptr::instance()); // same shared singleton
-    }
+		$this->assertSame(Nullptr::instance(), Nullptr::instance()); // same shared singleton
+	}
 }

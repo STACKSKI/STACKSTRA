@@ -9,182 +9,185 @@ use Stackstra\Tests\TestCase;
 #[CoversClass(CacheStack::class)]
 class CacheStackTest extends TestCase
 {
-    public function testConstruct(): void
-    {
-        // no limit: unbounded
-        $stack = new CacheStack();
-        $this->assertFalse($stack->isFull());
+	public function testConstruct(): void
+	{
+		// no limit: unbounded
+		$stack = new CacheStack();
 
-        // explicit limit
-        $stack = new CacheStack(1);
-        $stack->add('a');
-        $this->assertTrue($stack->isFull());
-    }
+		$this->assertFalse($stack->isFull());
 
-    public function testReset(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
+		// explicit limit
+		$stack = new CacheStack(1);
+		$stack->add('a');
+		$this->assertTrue($stack->isFull());
+	}
 
-        $stack->reset();
+	public function testReset(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
 
-        $this->assertTrue($stack->isEmpty());
-    }
+		$stack->reset();
 
-    public function testAdd(): void
-    {
-        $stack = new CacheStack(1);
+		$this->assertTrue($stack->isEmpty());
+	}
 
-        $this->assertTrue($stack->add('a'));
+	public function testAdd(): void
+	{
+		$stack = new CacheStack(1);
 
-        // rejected once full
-        $this->assertFalse($stack->add('b'));
+		$this->assertTrue($stack->add('a'));
 
-        // ignore_limit=true bypasses the cap
-        $this->assertTrue($stack->add('b', true));
-        $this->assertSame(['a', 'b'], $stack->get());
-    }
+		// rejected once full
+		$this->assertFalse($stack->add('b'));
 
-    public function testRemove(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
+		// ignore_limit=true bypasses the cap
+		$this->assertTrue($stack->add('b', true));
+		$this->assertSame(['a', 'b'], $stack->get());
+	}
 
-        // LIFO: remove() pops from the top (end)
-        $this->assertSame('b', $stack->remove());
-        $this->assertSame('a', $stack->remove());
+	public function testRemove(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
 
-        // empty stack: null instead of throwing
-        $this->assertNull($stack->remove());
-    }
+		// LIFO: remove() pops from the top (end)
+		$this->assertSame('b', $stack->remove());
+		$this->assertSame('a', $stack->remove());
 
-    public function testRemoveBulk(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
-        $stack->add('c');
+		// empty stack: null instead of throwing
+		$this->assertNull($stack->remove());
+	}
 
-        // removes n items in LIFO order
-        $this->assertSame(['c', 'b'], $stack->removeBulk(2));
+	public function testRemoveBulk(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
+		$stack->add('c');
 
-        // requesting more than remain pads the result with nulls
-        $this->assertSame(['a', null], $stack->removeBulk(2));
-    }
+		// removes n items in LIFO order
+		$this->assertSame(['c', 'b'], $stack->removeBulk(2));
 
-    public function testRemoveUntil(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
-        $stack->add('c');
+		// requesting more than remain pads the result with nulls
+		$this->assertSame(['a', null], $stack->removeBulk(2));
+	}
 
-        // removes items (from the top) until the target value is found
-        $this->assertTrue($stack->removeUntil('b'));
-        $this->assertSame(['a'], $stack->get());
+	public function testRemoveUntil(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
+		$stack->add('c');
 
-        // target never found: everything is removed, returns false
-        $stack = new CacheStack();
-        $stack->add('a');
-        $this->assertFalse($stack->removeUntil('z'));
-        $this->assertTrue($stack->isEmpty());
-    }
+		// removes items (from the top) until the target value is found
+		$this->assertTrue($stack->removeUntil('b'));
+		$this->assertSame(['a'], $stack->get());
 
-    public function testGet(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
+		// target never found: everything is removed, returns false
+		$stack = new CacheStack();
+		$stack->add('a');
+		$this->assertFalse($stack->removeUntil('z'));
+		$this->assertTrue($stack->isEmpty());
+	}
 
-        $this->assertSame(['a', 'b'], $stack->get());
-    }
+	public function testGet(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
 
-    public function testGetFirst(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
-        $stack->add('c');
+		$this->assertSame(['a', 'b'], $stack->get());
+	}
 
-        // "first" on a stack means the top (most recently added): default n=1
-        $this->assertSame('c', $stack->getFirst());
+	public function testGetFirst(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
+		$stack->add('c');
 
-        // explicit n
-        $this->assertSame(['b', 'c'], array_values($stack->getFirst(2)));
-    }
+		// "first" on a stack means the top (most recently added): default n=1
+		$this->assertSame('c', $stack->getFirst());
 
-    public function testGetLast(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
-        $stack->add('c');
+		// explicit n
+		$this->assertSame(['b', 'c'], array_values($stack->getFirst(2)));
+	}
 
-        // "last" on a stack means the bottom (least recently added): default n=1
-        $this->assertSame('a', $stack->getLast());
+	public function testGetLast(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
+		$stack->add('c');
 
-        // explicit n
-        $this->assertSame(['a', 'b'], array_values($stack->getLast(2)));
-    }
+		// "last" on a stack means the bottom (least recently added): default n=1
+		$this->assertSame('a', $stack->getLast());
 
-    public function testExist(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
+		// explicit n
+		$this->assertSame(['a', 'b'], array_values($stack->getLast(2)));
+	}
 
-        $this->assertTrue($stack->exist('a'));
-        $this->assertFalse($stack->exist('z'));
-    }
+	public function testExist(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
 
-    public function testIsTop(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
+		$this->assertTrue($stack->exist('a'));
+		$this->assertFalse($stack->exist('z'));
+	}
 
-        $this->assertTrue($stack->isTop('b'));
-        $this->assertFalse($stack->isTop('a'));
-    }
+	public function testIsTop(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
 
-    public function testIsBottom(): void
-    {
-        $stack = new CacheStack();
-        $stack->add('a');
-        $stack->add('b');
+		$this->assertTrue($stack->isTop('b'));
+		$this->assertFalse($stack->isTop('a'));
+	}
 
-        $this->assertTrue($stack->isBottom('a'));
-        $this->assertFalse($stack->isBottom('b'));
-    }
+	public function testIsBottom(): void
+	{
+		$stack = new CacheStack();
+		$stack->add('a');
+		$stack->add('b');
 
-    public function testCount(): void
-    {
-        $stack = new CacheStack();
-        $this->assertSame(0, $stack->count());
+		$this->assertTrue($stack->isBottom('a'));
+		$this->assertFalse($stack->isBottom('b'));
+	}
 
-        $stack->add('a');
-        $this->assertSame(1, $stack->count());
-    }
+	public function testCount(): void
+	{
+		$stack = new CacheStack();
 
-    public function testIsEmpty(): void
-    {
-        $stack = new CacheStack();
-        $this->assertTrue($stack->isEmpty());
+		$this->assertSame(0, $stack->count());
 
-        $stack->add('a');
-        $this->assertFalse($stack->isEmpty());
-    }
+		$stack->add('a');
+		$this->assertSame(1, $stack->count());
+	}
 
-    public function testIsFull(): void
-    {
-        // no limit: never full
-        $stack = new CacheStack();
-        $stack->add('a');
-        $this->assertFalse($stack->isFull());
+	public function testIsEmpty(): void
+	{
+		$stack = new CacheStack();
 
-        // at limit
-        $stack = new CacheStack(1);
-        $stack->add('a');
-        $this->assertTrue($stack->isFull());
-    }
+		$this->assertTrue($stack->isEmpty());
+
+		$stack->add('a');
+		$this->assertFalse($stack->isEmpty());
+	}
+
+	public function testIsFull(): void
+	{
+		// no limit: never full
+		$stack = new CacheStack();
+		$stack->add('a');
+		$this->assertFalse($stack->isFull());
+
+		// at limit
+		$stack = new CacheStack(1);
+		$stack->add('a');
+		$this->assertTrue($stack->isFull());
+	}
 }

@@ -2,14 +2,11 @@
 
 namespace Stackstra\Types;
 
+use Stackstra\Exceptions\Exceptions;
+use Stackstra\Stream\Stream;
+
 class Integer
 {
-	const INT32_MIN = -2147483648;
-	const INT32_MAX =  2147483647;
-
-	const UINT32_MIN = 0;
-	const UINT32_MAX = 4294967295;
-
 	/**
 	 * Returns random int value
 	 *
@@ -23,31 +20,26 @@ class Integer
 		return mt_rand($min, $max);
 	}
 
-	public static function randInt32():  int { return static::rand(self::INT32_MIN,  self::INT32_MAX);  }
-	public static function randUint32(): int { return static::rand(self::UINT32_MIN, self::UINT32_MAX); }
+	public static function randInt32():  int { return static::rand(Stream::TYPE_INT_32_MIN,  Stream::TYPE_INT_32_MAX);  }
+	public static function randUint32(): int { return static::rand(Stream::TYPE_UINT_32_MIN, Stream::TYPE_UINT_32_MAX); }
 
 	public static function randUnique(int $min, int $max, int $count): array
 	{
-		$result = [];
-
-		for ($i = 0; $i < $count; $i++)
+		if ($count > $max - $min + 1)
 		{
-			$result[] = static::rand($min, $max);
+			Exceptions::error("unable to pick $count unique numbers from [$min, $max]");
 		}
 
-		$result = array_unique($result);
+		$result = [];
 
 		while (count($result) < $count)
 		{
 			$number = static::rand($min, $max);
 
-			if (!in_array($number, $result))
-			{
-				$result[] = $number;
-			}
+			$result[$number] = $number;
 		}
 
-		return $result;
+		return array_values($result);
 	}
 
 	/**

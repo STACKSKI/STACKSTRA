@@ -12,7 +12,7 @@ class Password
 
 	# Use the CRYPT_BLOWFISH algorithm to create the hash. This will produce a standard crypt() compatible
 	# hash using the "$2y$" identifier. The result will always be a 60 character string, or FALSE on failure
-	static string $algo_bcrypt  = PASSWORD_BCRYPT;
+	static string $algo_bcrypt = PASSWORD_BCRYPT;
 
 	public static function hash($password, $algo = PASSWORD_DEFAULT): string|null
 	{
