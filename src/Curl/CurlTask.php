@@ -286,9 +286,9 @@ class CurlTask
 
 	public function useHttp3()
 	{
-		if (!defined('CURL_HTTP_VERSION_3'))
+		if (!(curl_version()['features'] & CURL_VERSION_HTTP3))
 		{
-			return Exceptions::warning('CURL_HTTP_VERSION_3 is not available (curl built without HTTP/3 support)');
+			return Exceptions::warning('HTTP/3 is not available (libcurl built without HTTP/3 support)');
 		}
 
 		return static::setHttpVersion(CURL_HTTP_VERSION_3);

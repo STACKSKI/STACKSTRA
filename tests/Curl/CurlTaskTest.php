@@ -440,9 +440,9 @@ class CurlTaskTest extends TestCase
 	{
 		$task = new CurlTask(self::URL, defaults: false);
 
-		if (!defined('CURL_HTTP_VERSION_3'))
+		if (!(curl_version()['features'] & CURL_VERSION_HTTP3))
 		{
-			// unsupported curl build: warns instead of setting an undefined constant
+			# libcurl without HTTP/3: warns instead of setting an unsupported version
 			$this->assertTrue($this->silently(fn () => $task->useHttp3()));
 
 			return;
