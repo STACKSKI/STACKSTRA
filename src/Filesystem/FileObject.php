@@ -281,7 +281,7 @@ class FileObject
 
 		if (is_string($path))
 		{
-			$data = Items::get($data, Strings::explode($path, '.'));
+			$data = is_array($data) || is_object($data) ? Items::get($data, Strings::explode($path, '.')) : null;
 		}
 
 		if (is_array($columns))

@@ -176,6 +176,11 @@ class CurlResponse
 		return ((int) Chars::first($this->http_code) === 2) && $this->http_code >= 200 && $this->http_code < 300;
 	}
 
+	public function isOK(): bool
+	{
+		return !$this->hasError() && $this->isHttpCodeOK();
+	}
+
 	public function setError(int $error_code): self
 	{
 		$this->error_code = $error_code;
@@ -201,7 +206,7 @@ class CurlResponse
 
 	public function assertOK(): self
 	{
-		if (!$this->isHttpCodeOK())
+		if (!$this->isOK())
 		{
 			$message = "HTTP code is `$this->http_code`. URL: $this->url";
 

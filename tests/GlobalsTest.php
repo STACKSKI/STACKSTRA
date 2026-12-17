@@ -101,6 +101,27 @@ class GlobalsTest extends TestCase
 
 		# closure default: a literal default for every missing key
 		$this->assertSame(['tags' => [], 'ids' => []], get($array, ['tags', 'ids'], fn() => []));
+
+		# scalar default
+		$this->assertSame(['missing' => 'fallback'], get([], ['missing'], 'fallback'));
+
+		# an existing null is kept, not replaced by the default
+		$this->assertSame(['n' => null], get(['n' => null], ['n'], 'fallback'));
+	}
+
+	public function testGetBulkRunsClosureOnlyForMissingKeys(): void
+	{
+		$calls = 0;
+
+		$result = get(['a' => 1], ['a', 'b'], function () use (&$calls)
+		{
+			$calls++;
+
+			return 0;
+		});
+
+		$this->assertSame(['a' => 1, 'b' => 0], $result);
+		$this->assertSame(1, $calls);
 	}
 
 	public function testSet(): void

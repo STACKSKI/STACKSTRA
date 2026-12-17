@@ -6,6 +6,7 @@ use Exception;
 use PHPUnit\Framework\Attributes\CoversClass;
 use Stackstra\Curl\CurlResponse;
 use Stackstra\Curl\CurlTask;
+use Stackstra\Exceptions\StackstraException;
 use Stackstra\Tests\TestCase;
 
 /**
@@ -83,6 +84,25 @@ class CurlResponseTest extends TestCase
 		$this->assertTrue($response->isHttpCode('404'));
 
 		$this->assertFalse($response->isHttpCode(200));
+	}
+
+	public function testIsOK(): void
+	{
+		$response = new CurlResponse($this->task());
+
+		$response->http_code = 200;
+
+		$this->assertTrue($response->isOK());
+
+		$response->setError(CURLE_PARTIAL_FILE);
+
+		$this->assertTrue($response->isHttpCodeOK());
+		$this->assertFalse($response->isOK());
+
+		$this->expectException(StackstraException::class);
+		$this->expectExceptionMessage('Error: ' . curl_strerror(CURLE_PARTIAL_FILE));
+
+		$response->assertOK();
 	}
 
 	public function testIsHttpCodeOK(): void

@@ -15,9 +15,14 @@ abstract class LineFixer implements FixerInterface
 
 	abstract protected function summary(): string;
 
+	/** @var string[] the current lines with string and comment contents blanked out, byte for byte */
+	protected array $masked = [];
+
 	public function fix(SplFileInfo $file, Tokens $tokens): void
 	{
 		$code = $tokens->generateCode();
+
+		$this->masked = explode("\n", static::mask($code));
 
 		$lines = explode("\n", $code);
 		$fixed = $this->fixLines($lines, static::protectedLines($code));
@@ -60,6 +65,33 @@ abstract class LineFixer implements FixerInterface
 		}
 
 		return $protected;
+	}
+
+	protected static function mask(string $code): string
+	{
+		$masked = '';
+
+		foreach (token_get_all($code) as $token)
+		{
+			$text = is_array($token) ? $token[1] : $token;
+
+			$is_masked = is_array($token) && in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true);
+
+			if ($is_masked)
+			{
+				# keep newlines so line numbers and byte offsets stay identical
+				$text = preg_replace('/[^\n]/', '_', $text);
+
+				if ($text === null)
+				{
+					throw new \RuntimeException(preg_last_error_msg());
+				}
+			}
+
+			$masked .= $text;
+		}
+
+		return $masked;
 	}
 
 	protected static function indent(string $line): string

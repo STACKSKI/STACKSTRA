@@ -28,33 +28,41 @@ class OrphanedAlignmentFixer extends LineFixer
 				continue;
 			}
 
-			$operator = static::paddedOperator($line);
+			# detection runs on the masked line, so padding inside strings and comments is never touched
+			$masked = $this->masked[$index] ?? $line;
 
-			if ($operator === null)
+			$padding = static::padding($masked);
+
+			if ($padding === null)
 			{
 				continue;
 			}
 
-			$column = static::operatorColumn($line, $operator);
+			[$operator, $offset, $length] = $padding;
 
-			if (static::operatorColumn($lines[$index - 1] ?? '', $operator) === $column or static::operatorColumn($lines[$index + 1] ?? '', $operator) === $column)
+			$column = static::operatorColumn($masked, $operator);
+
+			if (static::operatorColumn($this->masked[$index - 1] ?? '', $operator) === $column or static::operatorColumn($this->masked[$index + 1] ?? '', $operator) === $column)
 			{
 				continue;
 			}
 
-			# collapse the run of spaces before the first "=" / "=>" to a single space
-			$lines[$index] = preg_replace('/(\S) {2,}(' . preg_quote($operator, '/') . '\s)/', '$1 $2', $line, 1);
+			# the masked line has the same byte offsets, so the spaces can be collapsed in place
+			$lines[$index] = substr_replace($line, ' ', $offset, $length);
 		}
 
 		return $lines;
 	}
 
-	private static function paddedOperator(string $line): ?string
+	/**
+	 * @return array{string, int, int}|null [operator, byte offset of the padding, padding length]
+	 */
+	private static function padding(string $line): ?array
 	{
-		# a statement line with 2+ spaces before "=>" or a plain "=" (not ==, !=, <=, >=, .=, etc.)
-		if (preg_match('/\S {2,}(=>|=)\s/', $line, $match) === 1 and !preg_match('/^\s*(#|\/\/|\*)/', $line))
+		# 2+ spaces after a non-space, directly before "=>" or a plain "=" followed by whitespace
+		if (preg_match('/\S( {2,})(=>|=)\s/', $line, $match, PREG_OFFSET_CAPTURE) === 1)
 		{
-			return $match[1];
+			return [$match[2][0], $match[1][1], strlen($match[1][0])];
 		}
 
 		return null;
@@ -71,9 +79,7 @@ class OrphanedAlignmentFixer extends LineFixer
 			return null;
 		}
 
-		$offset = $operator === '=>' ? $match[0][1] + 1 : $match[1][1];
-
-		# tabs only appear as leading indentation, so count them as one column each
-		return mb_strlen(substr($line, 0, $offset));
+		# byte offset on the masked line; tabs only appear as leading indentation, so one byte is one column
+		return $operator === '=>' ? $match[0][1] + 1 : $match[1][1];
 	}
 }

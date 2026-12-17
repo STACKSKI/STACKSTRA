@@ -1336,7 +1336,8 @@ class Items
 
 		foreach ($items as $index => $item)
 		{
-			$item_value = (float) get($item, $property);
+			$item_value = get($item, $property);
+			$item_value = is_numeric($item_value) ? $item_value + 0 : (float) $item_value;
 
 			switch ($sign)
 			{

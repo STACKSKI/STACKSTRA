@@ -494,6 +494,7 @@ class ItemsTest extends TestCase
 	{
 		$this->assertSame([1 => ['n' => 5], 2 => ['n' => 3]], Items::whereGreater([['n' => 1], ['n' => 5], ['n' => 3]], 'n', 2));
 		$this->assertSame([0 => ['s' => 0.7], 2 => ['s' => '0.9']], Items::whereGreater([['s' => 0.7], ['s' => 0.3], ['s' => '0.9']], 's', 0.5));
+		$this->assertSame([['id' => 9007199254740993]], Items::whereGreater([['id' => 9007199254740993]], 'id', 9007199254740992));
 	}
 
 	public function testWhereGreaterOrEqual(): void

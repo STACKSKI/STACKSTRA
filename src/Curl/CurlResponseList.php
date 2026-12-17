@@ -67,7 +67,7 @@ class CurlResponseList
 	{
 		foreach ($this->responses as $response)
 		{
-			if (!$response->isHttpCodeOK())
+			if (!$response->isOK())
 			{
 				return true;
 			}

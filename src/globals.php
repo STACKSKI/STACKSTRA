@@ -214,9 +214,14 @@ function get(mixed $src, $what = null, $default = null): mixed
 		{
 			$src_key = is_int($key) ? $val : $key;
 
-			$default_value = $default instanceof Closure ? value($default) : get($default, $src_key);
+			$value = get($src, $src_key, NULLPTR);
 
-			$result[$val] = get($src, $src_key, $default_value);
+			if (is_nullptr($value))
+			{
+				$value = is_array($default) ? get($default, $src_key) : value($default);
+			}
+
+			$result[$val] = $value;
 		}
 
 		return $result;

@@ -343,6 +343,16 @@ class FileObjectTest extends TestCase
 		$this->assertSame(5, (new FileObject($this->path(), 'r'))->readJSON(path: 'a.b'));
 		$this->assertSame(5, (new FileObject($this->path(), 'r'))->readJSON(false, path: 'a.b'));
 		$this->assertNull((new FileObject($this->path(), 'r'))->readJSON(path: 'a.missing'));
+
+		# scalar JSON has no path to walk
+		file_put_contents($this->path(), '123');
+
+		$this->assertNull((new FileObject($this->path(), 'r'))->readJSON(path: 'a.b'));
+		$this->assertSame(123, (new FileObject($this->path(), 'r'))->readJSON());
+
+		file_put_contents($this->path(), 'null');
+
+		$this->assertNull((new FileObject($this->path(), 'r'))->readJSON(path: 'a.b'));
 	}
 
 	public function testReadCSVColumnsKeepRequiresColumnsAll(): void

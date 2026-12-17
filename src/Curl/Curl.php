@@ -3,6 +3,7 @@
 namespace Stackstra\Curl;
 
 use Stackstra\Console\Console;
+use Stackstra\Etc\Convert;
 use Stackstra\Exceptions\Exceptions;
 use Stackstra\Types\Items;
 
@@ -106,6 +107,11 @@ class Curl
 			return $this->response_list;
 		}
 
+		if ($this->options->threads() < 1)
+		{
+			Exceptions::error('the "threads" option must be at least 1');
+		}
+
 		$this->events       = $events;
 		$this->abort        = null;
 		$this->running      = [];
@@ -150,7 +156,11 @@ class Curl
 				continue;
 			}
 
-			$this->throttle->trigger(1);
+			if (!$this->throttle->isReady())
+			{
+				return;
+			}
+
 			$this->throttle->log();
 
 			$task->connection_timestamp = microtime(true);
@@ -164,6 +174,13 @@ class Curl
 
 	private function waitForActivity(): void
 	{
+		if (!$this->running and $this->tasks->hasIncomplete() and !$this->isAborted())
+		{
+			usleep((int) Convert::secondsToMicroseconds($this->throttle->secondsUntilReady()));
+
+			return;
+		}
+
 		curl_multi_exec($this->multi_handle, $active);
 
 		if ($active)
@@ -226,7 +243,8 @@ class Curl
 
 	private function shouldRetry(CurlResponse $response): bool
 	{
-		return !$response->isHttpCodeOK()
+		return !$this->isAborted()
+		    && !$response->isOK()
 		    && $this->isRetryable($response)
 		    && $response->attempts < $this->options->max_attempts();
 	}
@@ -243,7 +261,7 @@ class Curl
 		$is_aborting = $this->isAborted();
 
 		$returns   = [];
-		$returns[] = $response->isHttpCodeOK() ? $this->events->triggerOnSuccess($arguments) : $this->events->triggerOnError($arguments);
+		$returns[] = $response->isOK() ? $this->events->triggerOnSuccess($arguments) : $this->events->triggerOnError($arguments);
 		$returns[] = $this->events->triggerOnComplete($arguments);
 
 		if (in_array(false, $returns, strict: true))

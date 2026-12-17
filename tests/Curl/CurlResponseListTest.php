@@ -91,6 +91,17 @@ class CurlResponseListTest extends TestCase
 		$list = new CurlResponseList([$this->response()]);
 
 		$this->assertTrue($list->hasErrors());
+
+		# HTTP 200 with a transfer error still counts as an error
+		$response = $this->response();
+
+		$response->http_code = 200;
+
+		$this->assertFalse((new CurlResponseList([$response]))->hasErrors());
+
+		$response->setError(CURLE_PARTIAL_FILE);
+
+		$this->assertTrue((new CurlResponseList([$response]))->hasErrors());
 	}
 
 	public function testMap(): void

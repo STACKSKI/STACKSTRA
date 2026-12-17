@@ -132,6 +132,33 @@ class CurlThrottleTest extends TestCase
 		$this->assertSame(2, $throttle->slotsUsed());
 	}
 
+	public function testFractionalInterval(): void
+	{
+		$throttle = new CurlThrottle(new CurlOptions([CurlOptions::OPTION_THROTTLE_SLOTS => 1, CurlOptions::OPTION_THROTTLE_INTERVAL => 0.5]));
+
+		$this->assertSame(0.5, $throttle->interval());
+		$this->assertTrue($throttle->isActive());
+	}
+
+	public function testIsReady(): void
+	{
+		# inactive throttling: always ready
+		$this->assertTrue((new CurlThrottle(new CurlOptions()))->isReady());
+
+		$throttle = new CurlThrottle(new CurlOptions([CurlOptions::OPTION_THROTTLE_SLOTS => 1, CurlOptions::OPTION_THROTTLE_INTERVAL => 1]));
+
+		$this->assertTrue($throttle->isReady(now: 10.0));
+
+		$throttle->log(10.0);
+
+		$this->assertFalse($throttle->isReady(now: 10.4));
+		$this->assertEqualsWithDelta(0.6, $throttle->secondsUntilReady(now: 10.4), 0.0001);
+
+		# the interval has passed: slots are freed without blocking
+		$this->assertTrue($throttle->isReady(now: 11.0));
+		$this->assertSame(0.0, $throttle->secondsUntilReady(now: 11.0));
+	}
+
 	public function testTrigger(): void
 	{
 		// inactive throttling: limited only by threads and the incomplete-task count
@@ -142,7 +169,6 @@ class CurlThrottleTest extends TestCase
 		$this->assertSame(2, $throttle->trigger(count_tasks_incomplete: 2));
 
 		// active throttling, slots available: limited by threads/incomplete/available slots
-		// (interval() is typed ?int, so a fractional interval would truncate to 0/inactive — use whole seconds)
 		$throttle = new CurlThrottle(new CurlOptions([
 			CurlOptions::OPTION_THREADS => 10,
 			CurlOptions::OPTION_THROTTLE_SLOTS     => 2,

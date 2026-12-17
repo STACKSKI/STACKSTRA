@@ -9,6 +9,7 @@ use Stackstra\Curl\CurlResponseList;
 use Stackstra\Curl\CurlTask;
 use Stackstra\Curl\CurlTasks;
 use Stackstra\Curl\CurlThrottle;
+use Stackstra\Exceptions\StackstraException;
 use Stackstra\Tests\TestCase;
 
 /**
@@ -116,5 +117,16 @@ class CurlTest extends TestCase
 
 		$this->assertInstanceOf(CurlResponseList::class, $result);
 		$this->assertSame([], $result->get());
+	}
+
+	public function testQueryRejectsNonPositiveThreads(): void
+	{
+		$curl = new Curl([CurlOptions::OPTION_THREADS => 0]);
+
+		$curl->add(self::URL);
+
+		$this->expectException(StackstraException::class);
+
+		$curl->query();
 	}
 }
